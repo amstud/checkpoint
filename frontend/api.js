@@ -1,41 +1,66 @@
 <script>
-  // Base URL de l'API — remplace par l’URL Render
-  const API_BASE = "https://checkpoint-api.onrender.com";
 
+  const API_BASE = "https://checkpoint-jczh.onrender.com"; 
+ 
+  // --- Fonction utilitaire générique ---
   async function api(path, options = {}) {
     const res = await fetch(`${API_BASE}${path}`, {
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
       ...options
     });
-    if (!res.ok) throw new Error(`API ${res.status}`);
+    if (!res.ok) {
+      const msg = await res.text();
+      throw new Error(`Erreur API (${res.status}): ${msg}`);
+    }
     return res.json();
   }
 
-  // Exemple: ping à l’ouverture (peut servir à afficher un badge "API OK")
-  api("/health").then(console.log).catch(console.error);
+  // --- Test de connexion backend ---
+  api("/health")
+    .then(r => console.log("✅ API en ligne :", r))
+    .catch(err => console.error("❌ API inaccessible :", err));
 
-  // Exemple: changer le statut quand l’utilisateur clique dans ton panneau
+  // --- Statut utilisateur ---
   async function setStatus(status) {
     try {
-      await api("/me/status", { method: "POST", body: JSON.stringify({ status }) });
-      // mets à jour la pastille déjà gérée dans profile.js si besoin
-    } catch(e) { console.error(e); }
+      const res = await api("/me/status", {
+        method: "POST",
+        body: JSON.stringify({ status }),
+      });
+      console.log("✅ Statut mis à jour :", res);
+    } catch (e) {
+      console.error("Erreur mise à jour statut:", e);
+    }
   }
   window.setStatus = setStatus;
 
-  // Exemple: inscription / login à brancher quand l’équipe "compte" sera prête
+  // --- Authentification ---
   async function register(email, password, username) {
-    return api("/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ email, password, username })
-    });
+    try {
+      const data = await api("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ email, password, username })
+      });
+      console.log("✅ Inscription réussie :", data);
+      return data;
+    } catch (e) {
+      console.error("❌ Erreur d’inscription :", e);
+    }
   }
+
   async function login(email, password) {
-    return api("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password })
-    });
+    try {
+      const data = await api("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password })
+      });
+      console.log("✅ Connexion réussie :", data);
+      return data;
+    } catch (e) {
+      console.error("❌ Erreur de connexion :", e);
+    }
   }
+
   window.register = register;
   window.login = login;
 </script>
