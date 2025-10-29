@@ -6,8 +6,14 @@
   <title>Checkpoint — Accueil</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="profile.css" />
+
+  <!-- ⚙️ Charge d’abord l’API backend -->
+  <script defer src="api.js"></script>
+
+  <!-- Puis la logique d’interface -->
   <script defer src="profile.js"></script>
 </head>
+
 <body>
   <div class="app">
     <!-- Rail gauche (icônes avec logos) -->
@@ -122,18 +128,10 @@
     <div class="pp-section">
       <div class="pp-label">Statut</div>
       <div class="pp-status-grid" role="group" aria-label="Choisir un statut">
-        <button class="pp-status" data-status="online">
-          <span class="dot dot-online"></span> En ligne
-        </button>
-        <button class="pp-status" data-status="idle">
-          <span class="dot dot-idle"></span> Absent
-        </button>
-        <button class="pp-status" data-status="dnd">
-          <span class="dot dot-dnd"></span> Ne pas déranger
-        </button>
-        <button class="pp-status" data-status="invisible">
-          <span class="dot dot-invisible"></span> Invisible
-        </button>
+        <button class="pp-status" data-status="online"><span class="dot dot-online"></span> En ligne</button>
+        <button class="pp-status" data-status="idle"><span class="dot dot-idle"></span> Absent</button>
+        <button class="pp-status" data-status="dnd"><span class="dot dot-dnd"></span> Ne pas déranger</button>
+        <button class="pp-status" data-status="invisible"><span class="dot dot-invisible"></span> Invisible</button>
       </div>
     </div>
 
