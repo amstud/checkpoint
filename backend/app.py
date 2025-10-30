@@ -14,9 +14,14 @@ app = Flask(
 )
 app.secret_key = "secret_key_test"
 
+
+DB_PATH = os.environ.get("DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "users.db")
+app.secret_key = os.environ.get("SECRET_KEY", "dev_secret_key")
+
+
 # --- DB init ---
 def init_db():
-    conn = sqlite3.connect('users.db')
+    conn = sqlite3.connect('DB_PATH')
     c = conn.cursor()
     c.execute('''
         CREATE TABLE IF NOT EXISTS users (
@@ -32,7 +37,7 @@ def init_db():
     conn.close()
 
 def add_columns_if_missing():
-    conn = sqlite3.connect('users.db')
+    conn = sqlite3.connect('DB_PATH')
     c = conn.cursor()
     try: c.execute("ALTER TABLE users ADD COLUMN profile_pic TEXT")
     except sqlite3.OperationalError: pass
