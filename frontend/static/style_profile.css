@@ -1,0 +1,66 @@
+body {
+  font-family: "Roboto Slab", serif;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(135deg, #2a2a72 0%, #009ffd 74%);
+  color: #fff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.container {
+  display: flex;
+  width: 90%;
+  height: 85vh;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(25px);
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 250px;
+  background: rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+
+.menu ul { list-style: none; padding: 0; }
+.menu li { margin: 10px 0; }
+.menu a {
+  display: flex; align-items: center; color: #fff;
+  text-decoration: none; padding: 10px; border-radius: 12px;
+  transition: background 0.3s ease;
+}
+.menu a:hover, .menu li.active a { background: rgba(255, 255, 255, 0.25); }
+
+.content {
+  flex: 1; padding: 40px; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center;
+}
+
+.profile-card {
+  background: rgba(255,255,255,0.1);
+  backdrop-filter: blur(15px);
+  border-radius: 20px;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+  max-width: 400px;
+}
+
+.profile-image img {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 3px solid rgba(255,255,255,0.3);
+}
+
+.profile-info h2 { font-size: 24px; margin: 15px 0 10px; }
+.profile-info p { font-size: 16px; opacity: 0.8; }

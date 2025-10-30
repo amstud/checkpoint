@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name ="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login/Signup Form</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_auth.css') }}" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" />
+  </head>
+  <body>
+    <div class="container">
+      <!-- Login Form -->
+       <div class="form-box login">
+        <form id="loginForm" action="/login" method="POST">
+          <h1>Login</h1>
+          <div class="input-box">
+            <input type="text" name="username" placeholder="Username" required>
+            <i class="fa-solid fa-user"></i>
+          </div>
+          <div class="input-box">
+            <input type="password" name="password" placeholder="Password" required>
+            <i class="fa-solid fa-lock"></i>
+          </div>
+          <div class="forgot-link">
+            <a href="#">Forgot Password ?</a>
+          </div>
+          <button type="submit" class="btn">Login</button>
+          <p>Or login with social platforms</p>
+          <div class="social-icons">
+            <a href="#"><i class="fa-brands fa-google"></i></a>
+            <a href="#"><i class="fa-brands fa-instagram"></i></a>
+            <a href="#"><i class="fa-brands fa-facebook"></i></a>
+            <a href="#"><i class="fa-brands fa-playstation"></i></a>
+            <a href="#"><i class="fa-brands fa-xbox"></i></a>
+          </div>
+        </form>
+       </div>  
+       
+      <!-- Register Form -->
+        <div class="form-box register">
+          <form id="registerForm" action="/register" method="POST">
+            <h1>Register</h1>
+            <div class="input-box">
+              <input id="registerUsername" name="username" type="text" placeholder="Username" required minlength="4" />
+              <i class="fa-solid fa-user"></i>
+              <span class="error-message" id="usernameError" aria-live="polite"></span>
+            </div>
+            <div class="input-box">
+              <input id="registerEmail" name="email" type="email" placeholder="Email" required />
+              <i class="fa-solid fa-envelope"></i>
+              <span class="error-message" id="emailError" aria-live="polite"></span>
+            </div>
+            <div class="input-box">
+              <input id="registerPassword" name="password" type="password" placeholder="Password" required />
+              <i class="fa-solid fa-lock"></i>
+              <span class="error-message" id="passwordError" aria-live="polite"></span>
+            </div>
+              <button type="submit" class="btn">Register</button>
+              <p>Or register with social platforms</p>
+              <div class="social-icons">
+                <a href="#"><i class="fa-brands fa-google"></i></a>
+                <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                <a href="#"><i class="fa-brands fa-facebook"></i></a>
+                <a href="#"><i class="fa-brands fa-playstation"></i></a>
+                <a href="#"><i class="fa-brands fa-xbox"></i></a>
+              </div>
+            </form>
+        </div>
+        
+        <!-- Toggle Box -->
+         <div class="toggle-box">
+         
+         <!-- Toggle Box Left -->
+          <div class="toggle-panel toggle-left">
+            <h1>Welcome Back</h1>
+            <p>Don't have an account ?</p>
+            <button class="btn register-btn">Register</button>
+          </div>
+           
+           <!-- Toggle Box Right -->
+            <div class="toggle-panel toggle-right">
+              <h1>Welcome </h1>
+              <p>Already have an Account ?</p>
+              <button class="btn login-btn">Login</button>
+            </div>
+         </div>
+    </div>
+  </body>
+  <p id="currentTime"></p>
+  <script src="{{ url_for('static', filename='script_auth.js') }}"></script>
+</html>

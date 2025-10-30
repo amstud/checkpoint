@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon Profil</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style_profile.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+</head>
+<body>
+  <div class="container">
+    <aside class="sidebar">
+      <div class="logo"><i class="fa-solid fa-flag"></i></div>
+      <nav class="menu">
+        <ul>
+          <li><a href="/home"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+          <li><a href="/settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a></li>
+          <li class="active"><a href="/profile"><i class="fa-solid fa-user"></i><span>Mon Profil</span></a></li>
+          <li><a href="/logout"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <header>
+        <h1>{{ user.username }}</h1>
+      </header>
+
+      <div class="profile-card">
+        <div class="profile-image">
+          {% if user.profile_pic %}
+            <img src="data:image/png;base64,{{ user.profile_pic }}" alt="Photo de profil">
+          {% else %}
+            <i class="fa-solid fa-circle-user fa-10x"></i>
+          {% endif %}
+        </div>
+        <div class="profile-info">
+          <h2>{{ user.username }}</h2>
+          <p>{{ user.bio }}</p>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

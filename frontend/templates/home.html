@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home - Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_home.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  </head>
+  <body>
+    <div class="container">
+      <aside class="sidebar">
+        <div class="logo">
+          <i class="fa-solid fa-flag"></i>
+        </div>
+
+        <nav class="menu">
+          <ul>
+            <li class="active"><a href="#"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+            <li><a href="#"><i class="fa-solid fa-compass"></i><span>Navigate</span></a></li>
+            <li><a href="/profile"><i class="fa-solid fa-user"></i><span>My Profile</span></a></li>
+            <li><a href="#"><i class="fa-solid fa-calendar"></i><span>Schedule</span></a></li>
+            <li><a href="#"><i class="fa-solid fa-message"></i><span>Messages</span></a></li>
+            <li><a href="#"><i class="fa-solid fa-football"></i><span>Activities</span></a></li>
+            <li><a href="/settings"><i class="fa-solid fa-gear"></i></i><span>Settings</span></a></li>
+          </ul>
+        </nav>
+
+        <div class="profile">
+          {% if user.profile_pic %}
+            <img src="data:image/png;base64,{{ user.profile_pic }}" alt="My Profile Pic">
+          {% else %}
+            <i class="fa-solid fa-circle-user fa-2x"></i>
+          {% endif %}
+        </div>
+
+        <div class="user-info">
+          <h3>{{ user.username }}</h3>
+            <p>{{ user.bio }}</p>
+        </div>
+
+      </aside>
+
+      <main class="content">
+        <header>
+          <h1>Welcome Back, {{ username }}</h1>
+          <p>Upcoming Events</p>
+        </header>
+
+        <div class="card-container">
+          <div class="card">
+            <div class="card-icon"><i class="fa-solid fa-circle-user"></i></div>
+            <div class="card-info">
+              <h3>2</h3>
+              <p>Game Session with Ibrahim Upcoming</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-icon"><i class="fa-solid fa-clock"></i></div>
+            <div class="card-info">
+              <h3>6</h3>
+              <p>Upcoming Exams</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-icon"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="card-info">
+              <h3>2</h3>
+              <p>Game Sessions Completed</p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='script_home.js') }}"></script>
+  </body>
+</html>

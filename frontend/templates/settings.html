@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paramètres du profil</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style_settings.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+</head>
+<body>
+  <div class="container">
+    <aside class="sidebar">
+      <div class="logo">
+        <i class="fa-solid fa-flag"></i>
+      </div>
+      <nav class="menu">
+        <ul>
+          <li><a href="/home"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+          <li class="active"><a href="/settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a></li>
+          <li><a href="/logout"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <header>
+        <h1>Paramètres du profil</h1>
+        <p>Modifie tes informations personnelles</p>
+      </header>
+
+      <form class="settings-form" method="POST" action="/update_profile" enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="username">Nom d’utilisateur</label>
+          <input type="text" id="username" name="username" value="{{ user.username }}" required>
+        </div>
+
+        <div class="form-group">
+          <label for="email">Adresse email</label>
+          <input type="email" id="email" name="email" value="{{ user.email }}" required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Nouveau mot de passe</label>
+          <input type="password" id="password" name="password" placeholder="Laisse vide pour ne pas changer">
+        </div>
+
+        <div class="form-group">
+          <label for="bio">Infos joueur</label>
+          <textarea id="bio" name="bio" rows="3" placeholder="Ex : Joueur PS5 passionné de RPG...">{{ user.bio }}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="avatar">Photo de profil</label>
+          <input type="file" id="avatar" name="avatar" accept="image/*">
+        </div>
+
+        <button type="submit" class="btn-save"> Enregistrer les modifications</button>
+      </form>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='script_settings.js') }}"></script>
+</body>
+</html>
