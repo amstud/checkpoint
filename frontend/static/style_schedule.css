@@ -1,0 +1,435 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+/* =========================
+   Reset & Font
+========================= */
+*{ box-sizing:border-box; margin:0; padding:0; font-family:"Poppins",sans-serif; }
+
+/* =========================
+   Theme Tokens (identiques à Home)
+========================= */
+:root{
+  --primary-color: #FFD400;        /* gold accent */
+  --primary-ink: #111111;
+  --bg-dark-1: #050505;            /* almost black */
+  --bg-dark-2: #1a1a1a;            /* lighter black */
+  --panel: rgba(255,255,255,0.05);
+  --panel-2: rgba(255,255,255,0.08);
+  --line: rgba(255,255,255,0.12);
+  --muted: rgba(255,255,255,0.75);
+  --sidebar-width: 280px;
+  --transition-speed: .3s;
+}
+
+/* =========================
+   App Canvas (identique Home)
+========================= */
+body{
+  background: linear-gradient(145deg, var(--bg-dark-1) 0%, #1a1a1a 105%, var(--bg-dark-2) 100%);
+  min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  color:#F5F5F5;
+  overflow:hidden;
+}
+
+/* =========================
+   Shell container (identique Home)
+========================= */
+.container{
+  display:flex;
+  width:90%;
+  height:85vh;
+  background: rgba(18,18,18,0.96);
+  border-radius:24px;
+  border:1px solid var(--line);
+  box-shadow:0 20px 60px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.03);
+  overflow:hidden;
+  position:relative;
+  z-index:1;
+}
+
+/* =========================
+   Sidebar (identique Home / Settings)
+========================= */
+.sidebar{
+  width: var(--sidebar-width);
+  height: 100%;
+  padding: 30px 15px; /* identique à home */
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  transition: width var(--transition-speed) ease;
+  position: relative;
+}
+
+/* =========================
+   HOME PAGE LOGO
+========================= */
+
+.home-logo { 
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 2px auto 28px;  /* même marge basse que home (28px) */
+}
+
+.home-logo a {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+}
+
+.sidebar .home-logo img {
+  width: 30% !important;
+  max-width: 130px;
+  height: auto;
+  filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.6))
+          drop-shadow(0 0 12px rgba(255, 215, 0, 0.4));
+  transition: transform .3s ease, filter .3s ease, opacity .3s ease;
+  opacity: .95;
+}
+
+/* ===== Navigation ===== */
+.menu{ margin-top:0; }  /* colle le menu au logo comme sur home */
+.menu ul{ list-style: none; }
+
+.menu li{
+  margin-bottom: 8px;
+  border-radius: 14px;
+  transition: background .2s ease, transform .06s ease;
+  position: relative;
+  cursor: pointer;
+}
+
+.menu li:hover{ background: var(--panel-2); }
+.menu li:active{ transform: translateY(1px); }
+
+.menu li.active{
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.menu li.active::before{
+  content:'';
+  position:absolute;
+  left:-15px;
+  top:50%;
+  transform:translateY(-50%);
+  width:4px;
+  height:22px;
+  background: var(--primary-color);
+  border-radius: 0 4px 4px 0;
+}
+
+.menu a{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:#EDEDED;
+  padding:12px 16px;
+  text-decoration:none;
+  font-weight:500;
+  letter-spacing:.3px;
+}
+
+.menu a i{
+  font-size:20px;
+  color:#EDEDED;
+}
+
+/* ===== Profile preview ===== */
+.user-panel{           /* wrapper recommandé autour du mini-profil */
+  margin-top:auto;     /* pousse en bas */
+  margin-bottom:10px;  /* même espace bas que home */
+}
+
+.profile img{
+  width:50px;
+  height:50px;
+  border-radius:50%;
+  margin-top:auto;
+  margin-left:auto;
+  margin-right:auto;
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 10px rgba(0,0,0,.4);
+}
+
+.user-info{
+  text-align:center;
+  margin-top:10px;
+}
+
+.user-info h3{
+  font-size:16px;
+  font-weight:600;
+  color:#FAFAFA;
+}
+
+.user-info p{
+  font-size:12px;
+  color:var(--muted);
+}
+
+/* =========================
+   Main content (identique Home)
+========================= */
+.content{
+  flex:1; padding:40px; overflow-y:auto;
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
+}
+
+header{ margin-bottom:26px; }
+header .header{ display:flex; align-items:center; justify-content:center; gap:12px; }
+header h1{
+  font-size:32px; font-weight:700; margin-bottom:6px; color:#fff;
+}
+header p{ font-size:15px; color:var(--muted); }
+
+/* =========================
+   CALENDAR (adapté au thème)
+========================= */
+.calendar-wrapper{
+  display:flex; flex-direction:column; gap:16px;
+}
+
+/* grille container = “card” */
+.calendar-grid{
+  display:grid; grid-template-columns: repeat(7, 1fr);
+  gap:14px;
+  background: transparent;
+}
+
+/* Colonne jour = panel */
+.day-column{
+  display:flex; flex-direction:column; gap:12px;
+  background: var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:12px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.02);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.day-column:hover{
+  border-color: rgba(255,255,255,.18);
+  box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+
+/* En-tête jour */
+.day-header{
+  background: rgba(255,255,255,0.06);
+  color: var(--primary-color);
+  font-weight: 700;
+  font-size: 14px;
+  text-align:center;
+  padding:10px 0;
+  border-radius:10px;
+  border:1px solid var(--line);
+  letter-spacing:.4px;
+}
+
+/* Cellule */
+.calendar-cell{
+  background: rgba(255,255,255,0.04);
+  border-radius:10px;
+  padding:12px;
+  text-align:center;
+  color:#ddd;
+  font-size:14px; font-weight:500;
+  transition: background .22s ease, transform .12s ease, color .22s ease, border-color .22s ease;
+  min-height:45px;
+  border:1px solid var(--line);
+}
+.calendar-cell:hover{
+  background: rgba(255,255,255,0.08);
+  color:#fff;
+  transform: translateY(-1px);
+  border-color: rgba(255,255,255,.18);
+}
+
+/* Indisponible */
+.calendar-cell.unavailable{
+  background: #2a1717;
+  color:#ffb3b3;
+  border-color: #5a2929;
+  font-weight:700;
+}
+
+/* =========================
+   Bouton add / edit (match Home buttons)
+========================= */
+.add-button{
+  align-self:center;
+  background: var(--primary-color);
+  color: var(--primary-ink);
+  border: 1px solid rgba(0,0,0,.25);
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor:pointer;
+  transition: transform .08s ease, box-shadow .18s ease, filter .18s ease;
+  box-shadow: 0 8px 18px rgba(255,212,0,.18), inset 0 0 0 1px rgba(0,0,0,.15);
+  margin-top: 14px;
+}
+.add-button:hover{
+  filter: brightness(1.05);
+  box-shadow: 0 12px 22px rgba(255,212,0,.22), inset 0 0 0 1px rgba(0,0,0,.18);
+}
+.add-button:active{ transform: translateY(1px); }
+
+/* Variante “active” */
+.add-button.active{
+  color: var(--primary-color);
+  background: #1a1a1a;
+  border: 1px solid var(--primary-color);
+  box-shadow: 0 0 12px rgba(255,212,0,.45);
+}
+
+.delete-btn{
+  background:#b3261e;
+  color:#fff;
+  border:none;
+  border-radius:10px;
+  padding:8px 12px;
+  font-weight:700;
+  cursor:pointer;
+  transition: transform .08s ease, filter .18s ease;
+}
+.delete-btn:hover{ filter:brightness(1.05); }
+.delete-btn:active{ transform: translateY(1px); }
+
+/* =========================
+   Popup édition (match panels)
+========================= */
+.edit-popup{
+  position:absolute;
+  background:#1b1b1b;
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:12px;
+  width:230px;
+  box-shadow:0 18px 50px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.03);
+  display:flex; flex-direction:column; gap:10px;
+  animation: fadeIn .2s ease, slideUp .25s ease-out;
+  z-index:9999;
+}
+
+.edit-input{
+  background:#232326; color:#fff;
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:10px;
+  padding:8px 10px; font-size:14px; outline:none;
+  transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.edit-input:focus{
+  border-color: rgba(255,212,0,.55);
+  box-shadow: 0 0 0 3px rgba(255,212,0,.14);
+  background:#202023;
+}
+
+.quick-options{ display:flex; gap:8px; }
+.quick-btn{
+  flex:1; border-radius:10px; padding:8px 0; cursor:pointer;
+  font-size:13px; font-weight:700;
+  border:1px solid rgba(255,255,255,.1);
+  transition: filter .15s ease, transform .06s ease, background .15s ease, border-color .15s ease, color .15s ease;
+}
+.available-btn{
+  background:#0f417a; color:#d8ecff; border-color:#14579f;
+}
+.available-btn:hover{ filter:brightness(1.05); transform: translateY(-1px); }
+
+.unavailable-btn{
+  background:#5a2525; color:#ffd0d0; border-color:#7a2e2e;
+}
+.unavailable-btn:hover{ filter:brightness(1.05); transform: translateY(-1px); }
+
+/* === Boutons d'action rapprochés === */
+.popup-actions{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:10%;
+  margin-top:2px;
+}
+.save-btn,.cancel-btn{
+  border:none; font-size:14px; font-weight:700; border-radius:10px;
+  padding:7px 10px; cursor:pointer;
+  transition: transform .08s ease, box-shadow .18s ease, filter .18s ease;
+}
+.save-btn{
+  background: var(--primary-color); color: var(--primary-ink);
+  box-shadow: 0 6px 16px rgba(255,212,0,.18), inset 0 0 0 1px rgba(0,0,0,.15);
+}
+.save-btn:hover{ filter:brightness(1.05); box-shadow:0 10px 20px rgba(255,212,0,.22), inset 0 0 0 1px rgba(0,0,0,.18); }
+.save-btn:active{ transform: translateY(1px); }
+
+.cancel-btn{ background:#b3261e; color:#fff; }
+.cancel-btn:hover{ filter:brightness(1.05); }
+.cancel-btn:active{ transform: translateY(1px); }
+
+/* =========================
+   Animations
+========================= */
+@keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+@keyframes slideUp{ from{ transform:translateY(10px) } to{ transform:translateY(0) } }
+
+/* =========================
+   Responsive (match Home)
+========================= */
+@media (max-width: 980px){
+  .container{ width:94%; height:88vh; }
+  .sidebar{ width:240px; }
+}
+@media (max-width: 760px){
+  .container{ width:96%; height:92vh; }
+  .sidebar{ width:210px; }
+}
+@media (max-width: 640px){
+  .container{ width:96%; height:92vh; }
+  .sidebar{ width:86px; padding:22px 10px; }
+  .menu a span{ display:none; }
+  .menu a{ justify-content:center; }
+}
+
+/* === Harmonisation des espacements Sidebar (comme Home) === */
+
+/* 1) Sous le logo */
+.sidebar .home-logo { 
+  margin: 2px auto 28px !important; /* = Home */
+}
+
+/* 2) Supprimer les blocs "settings" qui créent du vide */
+.sidebar .settings-top,
+.sidebar .settings-divider {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* 3) Coller la nav au logo et neutraliser marges par défaut */
+.sidebar .menu,
+.sidebar nav,
+.sidebar .settings-nav {
+  margin-top: 0 !important;
+}
+
+.sidebar .menu ul {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* 4) Mini-profil plaqué en bas, même marge que Home */
+.sidebar .user-panel {
+  margin-top: auto !important;
+  margin-bottom: 10px !important;  /* = Home */
+}
+
+/* 5) Légère réduction du padding bas de la sidebar pour éviter un “trou” */
+.sidebar {
+  padding-bottom: 20px !important;  /* Home “visuel” */
+}
+

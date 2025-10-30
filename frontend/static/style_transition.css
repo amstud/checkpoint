@@ -1,0 +1,57 @@
+/* =========================
+   Page Transitions (no jitter, no white edges)
+   ========================= */
+
+/* Fond cohérent même si le container bouge */
+html, body{
+  /* même fond que tes pages pour éviter de voir du blanc pendant la translation */
+  background: linear-gradient(145deg, #050505 0%, #1a1a1a 105%, #1a1a1a 100%);
+  background-color: #0b0b0b; /* fallback */
+  overflow-x: hidden;        /* évite une barre blanche horizontale pendant l’anim */
+}
+
+/* On n’anime QUE quand une classe d’état est présente */
+.container{
+  will-change: transform, opacity;
+  backface-visibility: hidden;  /* supprime les artefacts GPU */
+  transform: translateZ(0);
+  opacity: 1;                   /* pas d’état masqué par défaut */
+}
+
+
+/* Enter */
+.container.enter{
+  animation: slide-in 140ms cubic-bezier(.22,.85,.29,.99) both;
+}
+
+/* Exit */
+.container.exit-forward{
+  animation: slide-out-left 140ms cubic-bezier(.22,.85,.29,.99) both;
+}
+.container.exit-back{
+  animation: slide-out-right 140ms cubic-bezier(.22,.85,.29,.99) both;
+}
+
+/* Keyframes
+   Astuce : on utilise 8px (plutôt que 16/24) pour réduire le risque de voir le fond sur les bords.
+   3D = rendu GPU plus stable. */
+@keyframes slide-in{
+  from{ transform: translate3d(8px,0,0); opacity: 0; }
+  to  { transform: translate3d(0,0,0);  opacity: 1; }
+}
+@keyframes slide-out-left{
+  from{ transform: translate3d(0,0,0);   opacity: 1; }
+  to  { transform: translate3d(-8px,0,0); opacity: 0; }
+}
+@keyframes slide-out-right{
+  from{ transform: translate3d(0,0,0);  opacity: 1; }
+  to  { transform: translate3d(8px,0,0); opacity: 0; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce){
+  .container{ opacity: 1; transform: none; }
+  .container.enter,
+  .container.exit-forward,
+  .container.exit-back{ animation: none !important; }
+}

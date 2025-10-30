@@ -1,13 +1,12 @@
-const li= document.querySelectorAll('.menu ul li');
+const liItems = document.querySelectorAll('.menu ul li');
 
-li.forEach((item) => {
-  item.addEventListener('click',()=>{
-    
-    li.forEach((v)=>{
-      v.classList.remove('active');
-    })
-    
-    item.classList.add('active')
-  
-  })
-})
+if (liItems.length > 0) {
+  liItems.forEach((item) => {
+    item.addEventListener('click', () => {
+      
+      liItems.forEach((v) => v.classList.remove('active'));
+      
+      item.classList.add('active');
+    });
+  });
+}

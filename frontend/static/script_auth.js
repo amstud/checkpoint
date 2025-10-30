@@ -1,12 +1,12 @@
-const container = document.querySelector('.container')
-const  registerBtn = document.querySelector('.register-btn')
-const loginBtn = document.querySelector('.login-btn')
+const container = document.querySelector('.container');
+const registerBtn = document.querySelector('.register-btn');
+const loginBtn = document.querySelector('.login-btn');
 
 if (registerBtn) {
-  registerBtn.addEventListener('click', () => container.classList.add('active'));
+  registerBtn.addEventListener('click', () => container?.classList.add('active'));
 }
 if (loginBtn) {
-  loginBtn.addEventListener('click', () => container.classList.remove('active'));
+  loginBtn.addEventListener('click', () => container?.classList.remove('active'));
 }
 
 /* ---------- Validation du formulaire d'inscription ---------- */
@@ -18,60 +18,56 @@ const passwordError = document.getElementById('passwordError');
 
 /*
   Règles de mot de passe (recommandées):
-  - minimum 8 caractères
-  - au moins une minuscule
-  - au moins une majuscule
-  - au moins un chiffre
-  - au moins un caractère spécial (non alphanumérique)
+  - min 8 caractères, 1 minuscule, 1 majuscule, 1 chiffre, 1 caractère spécial
 */
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,}$/;
 
 function validateUsername() {
+  if (!usernameInput) return true;
   const v = usernameInput.value.trim();
   if (v.length < 4) {
-    usernameError.textContent = 'L’identifiant doit contenir au moins 4 caractères.';
+    if (usernameError) usernameError.textContent = 'L’identifiant doit contenir au moins 4 caractères.';
     usernameInput.classList.add('invalid');
     return false;
   }
-  usernameError.textContent = '';
+  if (usernameError) usernameError.textContent = '';
   usernameInput.classList.remove('invalid');
   return true;
 }
 
 function validatePassword() {
+  if (!passwordInput) return true;
   const p = passwordInput.value;
   if (!passwordRegex.test(p)) {
-    passwordError.textContent = 'Mot de passe trop faible — min 8 caractères, 1 minuscule, 1 majuscule, 1 chiffre, 1 caractère spécial.';
+    if (passwordError) passwordError.textContent =
+      'Mot de passe trop faible — min 8 caractères, 1 minuscule, 1 majuscule, 1 chiffre, 1 caractère spécial.';
     passwordInput.classList.add('invalid');
     return false;
   }
-  passwordError.textContent = '';
+  if (passwordError) passwordError.textContent = '';
   passwordInput.classList.remove('invalid');
   return true;
 }
 
-/* Validation en live pendant la saisie */
-if (usernameInput) usernameInput.addEventListener('input', validateUsername);
-if (passwordInput) passwordInput.addEventListener('input', validatePassword);
+/* Validation live */
+usernameInput?.addEventListener('input', validateUsername);
+passwordInput?.addEventListener('input', validatePassword);
 
-/* Validation au submit */
-if (registerForm) {
-  registerForm.addEventListener('submit', function (e) {
-    const okUsername = validateUsername();
-    const okPassword = validatePassword();
+/* Validation + nettoyage au submit */
+registerForm?.addEventListener('submit', (e) => {
+  if (usernameInput) usernameInput.value = usernameInput.value.trim();
+  const okUsername = validateUsername();
+  const okPassword = validatePassword();
+  if (!okUsername || !okPassword) {
+    e.preventDefault();
+    (!okUsername ? usernameInput : passwordInput)?.focus();
+  }
+});
 
-    if (!okUsername || !okPassword) {
-      e.preventDefault(); // stop l'envoi si invalide
-      if (!okUsername) usernameInput.focus();
-      else passwordInput.focus();
-    }
-  });
-}
-
+/* Horloge optionnelle (protégée) */
+const timeEl = document.getElementById('currentTime');
 function showTime() {
-	document.getElementById('currentTime').innerHTML = new Date().toUTCString();
+  if (timeEl) timeEl.textContent = new Date().toUTCString();
 }
 showTime();
-setInterval(function () {
-	showTime();
-}, 1000);
+setInterval(showTime, 1000);

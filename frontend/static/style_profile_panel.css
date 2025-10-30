@@ -1,0 +1,274 @@
+/* --- util --- */
+[hidden]{display:none !important;}
+
+/* =========================
+   Backdrop (pas de blur)
+========================= */
+.profilepanel-backdrop{
+  position:fixed; inset:0;
+  background:transparent;          /* pas de voile */
+  z-index:1500;
+}
+
+/* =========================
+   Profile Panel
+   -> se positionne dynamiquement via JS
+========================= */
+.profilepanel{
+  position:fixed;
+  z-index:2000;
+
+  /* valeurs par défaut (écrasées par JS à l’ouverture) */
+  left: 0;
+  top: 0;
+
+  width: 380px;
+  max-width: 92vw;
+  max-height: 86vh;
+
+  background:#181818;
+  color:#ececec;
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:16px;
+  box-shadow:
+    0 18px 60px rgba(0,0,0,.55),
+    inset 0 0 0 1px rgba(255,255,255,.03);
+  overflow:hidden;
+
+  /* Animation depuis le mini-profil (bas-gauche) */
+  transform-origin: bottom left;
+  opacity: 0;
+  transform: translateY(12px) scale(.98);
+  transition: opacity .22s ease, transform .22s ease;
+}
+.profilepanel.is-open{
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* petit ajustement en mobile : on laisse le JS aligner à gauche de l’écran */
+@media (max-width: 840px){
+  .profilepanel{ width:min(420px, 96vw); }
+}
+
+/* =========================
+   Header
+========================= */
+.pp-header{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 18px 10px;
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+
+.pp-user{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.pp-avatar{
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  object-fit:cover;
+  background:#2a2a2a;
+  border:1px solid rgba(255,255,255,.12);
+}
+
+.pp-initials{
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:700;
+  background:#2a2a2a;
+  border:1px solid rgba(255,255,255,.12);
+}
+
+.pp-id{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+
+.pp-id strong{
+  display: flex;             
+  align-items: center;
+  gap: 8px;                   
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+/* Taille du point quand il est dans le header */
+.pp-id strong .dot{
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* petit point de statut à côté du nom */
+#ppHeaderDot{
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  display:inline-block;
+  opacity:.85;
+}
+
+/* couleurs dynamiques réutilisées */
+.dot-online{ background:#22c55e; }
+.dot-idle{ background:#f59e0b; }
+.dot-dnd{ background:#ef4444; }
+.dot-invisible{ background:#9ca3af; }
+
+.pp-id span{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
+  color:rgba(255,255,255,.7);
+}
+
+.pp-close{
+  background:transparent;
+  border:0;
+  color:#aaa;
+  width:30px;
+  height:30px;
+  border-radius:8px;
+  cursor:pointer;
+  transition: background .15s ease;
+}
+
+.pp-close:hover{
+  background:rgba(255,255,255,.08);
+  color:#fff;
+}
+
+/* wrapper pour superposer le dot sur l’avatar du grand panel */
+.pp-avatar-wrap{
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+
+.pp-avatar-dot{
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  /* anneau pour “découper” dans le fond du header */
+  border: 2px solid #181818; /* même couleur que le fond du panel */
+  box-shadow: 0 0 0 2px rgba(0,0,0,.25);
+}
+
+/* couleurs de statut réutilisées */
+.pp-avatar-dot.dot-online    { background:#22c55e; }
+.pp-avatar-dot.dot-idle      { background:#f59e0b; }
+.pp-avatar-dot.dot-dnd       { background:#ef4444; }
+.pp-avatar-dot.dot-invisible { background:#9ca3af; }
+
+
+/* =========================
+   Sections / Status
+========================= */
+.pp-section{ padding:14px 18px; }
+.pp-label{
+  font-size:12px; text-transform:uppercase; letter-spacing:.4px;
+  color:rgba(255,255,255,.55); margin-bottom:10px;
+}
+
+.pp-status-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.pp-status{
+  display:flex; align-items:center; gap:8px;
+  width:100%; padding:12px 14px;
+  background:#232326; color:#e6e6e6;
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:12px; cursor:pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.pp-status:hover{ background:#26272a; border-color:rgba(255,255,255,.18); }
+.pp-status.is-current{ background:#2a2b2f; border-color:rgba(255,255,255,.28); }
+
+/* dots */
+.dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+.dot-online{ background:#22c55e; }
+.dot-idle{ background:#f59e0b; }
+.dot-dnd{ background:#ef4444; }
+.dot-invisible{ background:#9ca3af; }
+
+/* =========================
+   Actions / Logout
+========================= */
+.pp-actions{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.pp-btn{
+  display:flex; align-items:center; justify-content:center;
+  padding:11px 14px; border-radius:12px; background:#232326; color:#e6e6e6;
+  text-decoration:none; border:1px solid rgba(255,255,255,.1);
+  transition: background .15s ease, border-color .15s ease;
+}
+.pp-btn:hover{ background:#26272a; border-color:rgba(255,255,255,.18); }
+.pp-logout{
+  display:block; text-align:center; background:#b3261e; color:#fff;
+  text-decoration:none; border-radius:12px; padding:12px 14px;
+  border:1px solid rgba(255,255,255,.08);
+}
+.pp-logout:hover{ filter:brightness(1.05); }
+
+/* =========================
+   Mini-profil (sidebar)
+========================= */
+.sidebar{ padding:30px 15px 8px; }
+.menu{ flex:1; }
+
+.me-button{
+  position:relative; margin-top:auto; margin-bottom:0;
+  width:100%; height:72px; padding:12px 14px;
+  display:flex; align-items:center; gap:12px;
+  background:#1f1f1f; color:#eaeaea;
+  border:1px solid rgba(255,255,255,.1); border-radius:14px;
+  cursor:pointer; transition: background .15s ease, border-color .15s ease, transform .05s ease;
+}
+.me-button:hover{ background:#1d1d1f; border-color:rgba(255,255,255,.16); }
+.me-button:active{ transform: translateY(1px); }
+
+.me-avatar-wrap{ position:relative; width:40px; height:40px; border-radius:50%; flex:0 0 40px; }
+.me-avatar{ width:100%; height:100%; border-radius:50%; object-fit:cover; border:1px solid rgba(255,255,255,.12); display:block; }
+.me-initials{
+  width:40px; height:40px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:#2c2c2c; font-weight:700; font-size:14px; color:#fff;
+}
+.me-dot{
+  position:absolute; right:-2px; bottom:-2px; width:12px; height:12px; border-radius:50%;
+  border:2px solid #1a1a1a; box-shadow:0 0 0 2px rgba(0,0,0,.25);
+  background:#2ecc71; /* online par défaut */
+}
+/* couleurs dynamiques via classe */
+.me-button.status-online    .me-dot{ background:#2ecc71; }
+.me-button.status-idle      .me-dot{ background:#f5a623; }
+.me-button.status-dnd       .me-dot{ background:#ff3b30; }
+.me-button.status-invisible .me-dot{ background:#7f8c8d; }
+
+.me-id{ display:flex; flex-direction:column; line-height:1.1; }
+.me-id strong{ font-size:14.5px; }
+.me-status-text{ font-size:12px; opacity:.8; margin-top:2px; }
+.me-caret{ margin-left:auto; color:#a9a9a9; font-size:13px; opacity:.7; }
+
+.pp-btn i {
+  font-size: 15px;
+  margin-right: 8px;
+  opacity: 0.85;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.pp-btn:hover i {
+  transform: rotate(10deg);
+  opacity: 1;
+}
+

@@ -1,11 +1,20 @@
 from flask import Flask, render_template, request, redirect, session
 import sqlite3
+import os
 from werkzeug.security import generate_password_hash, check_password_hash
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # .../backend
+FRONT_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "frontend"))
+
+app = Flask(
+    __name__,
+    template_folder=os.path.join(FRONT_DIR, "templates"),
+    static_folder=os.path.join(FRONT_DIR, "static"),
+    static_url_path="/static",
+)
 app.secret_key = "secret_key_test"
 
-# --- Initialiser la DB ---
+# --- DB init ---
 def init_db():
     conn = sqlite3.connect('users.db')
     c = conn.cursor()
@@ -25,19 +34,63 @@ def init_db():
 def add_columns_if_missing():
     conn = sqlite3.connect('users.db')
     c = conn.cursor()
-    try:
-        c.execute("ALTER TABLE users ADD COLUMN profile_pic TEXT")
-    except sqlite3.OperationalError:
-        pass  # La colonne existe déjà
-    try:
-        c.execute("ALTER TABLE users ADD COLUMN bio TEXT")
-    except sqlite3.OperationalError:
-        pass
+    try: c.execute("ALTER TABLE users ADD COLUMN profile_pic TEXT")
+    except sqlite3.OperationalError: pass
+    try: c.execute("ALTER TABLE users ADD COLUMN bio TEXT")
+    except sqlite3.OperationalError: pass
     conn.commit()
     conn.close()
 
 init_db()
 add_columns_if_missing()
+
+# --- Contexte global "user" sûr (évite user undefined) ---
+@app.context_processor
+def inject_user():
+    uname = session.get('username')
+    if not uname:
+        # Pas connecté : valeurs par défaut sûres
+        return {
+            "user": None,
+            "uname": "Guest",
+            "upic": None,
+            "_status": "online",
+            "_dot": "dot-online",
+            "_status_label": "Online",
+        }
+
+    # Récupère l'utilisateur en session
+    conn = sqlite3.connect('users.db')
+    c = conn.cursor()
+    c.execute('SELECT username, profile_pic, bio FROM users WHERE username = ?', (uname,))
+    row = c.fetchone()
+    conn.close()
+
+    if not row:
+        # Session orpheline → fallback
+        return {
+            "user": None,
+            "uname": "Guest",
+            "upic": None,
+            "_status": "online",
+            "_dot": "dot-online",
+            "_status_label": "Online",
+        }
+
+    user_data = {
+        "username": row[0],
+        "profile_pic": row[1],
+        "bio": row[2] or ""
+    }
+    # Statut: on n'a pas de colonne -> default online
+    return {
+        "user": user_data,
+        "uname": user_data["username"],
+        "upic": user_data["profile_pic"],
+        "_status": "online",
+        "_dot": "dot-online",
+        "_status_label": "Online",
+    }
 
 # --- Routes ---
 @app.route('/')
@@ -49,14 +102,14 @@ def register():
     username = request.form['username'].strip()
     email = request.form['email'].strip()
     password = request.form['password']
-    
+
     conn = sqlite3.connect('users.db')
     c = conn.cursor()
     c.execute('SELECT * FROM users WHERE username = ?', (username,))
     if c.fetchone():
         conn.close()
         return "Nom d’utilisateur déjà pris"
-    
+
     hashed_password = generate_password_hash(password)
     c.execute('INSERT INTO users (username, email, password) VALUES (?, ?, ?)',
               (username, email, hashed_password))
@@ -84,35 +137,41 @@ def login():
 def home():
     if 'username' not in session:
         return redirect('/')
-    
+
     conn = sqlite3.connect('users.db')
     c = conn.cursor()
     c.execute('SELECT username, profile_pic, bio FROM users WHERE username = ?', (session['username'],))
     user = c.fetchone()
     conn.close()
-    
+
     if user:
         user_data = {
             'username': user[0],
-            'profile_pic': user[1],  # peut être None
-            'bio': user[2] or ''     # vide si pas encore défini
+            'profile_pic': user[1],
+            'bio': user[2] or ''
         }
         return render_template('home.html', user=user_data)
     else:
         return redirect('/')
 
+@app.route('/schedule')
+def schedule():
+    # Même si tu n’envoies pas "user" ici, le context_processor le fournira.
+    if 'username' not in session:
+        return redirect('/')
+    return render_template('schedule.html')
 
 @app.route('/settings')
 def settings():
     if 'username' not in session:
         return redirect('/')
-    
+
     conn = sqlite3.connect('users.db')
     c = conn.cursor()
     c.execute('SELECT username, email, bio, profile_pic FROM users WHERE username = ?', (session['username'],))
     user = c.fetchone()
     conn.close()
-    
+
     if user:
         user_data = {
             'username': user[0],
@@ -128,7 +187,7 @@ def settings():
 def profile():
     if 'username' not in session:
         return redirect('/')
-    
+
     conn = sqlite3.connect('users.db')
     c = conn.cursor()
     c.execute('SELECT username, bio, profile_pic FROM users WHERE username = ?', (session['username'],))
@@ -145,7 +204,6 @@ def profile():
     else:
         return redirect('/')
 
-    
 @app.route('/logout')
 def logout():
     session.pop('username', None)
@@ -202,4 +260,3 @@ def update_profile():
 
 if __name__ == "__main__":
     app.run(debug=True)
-

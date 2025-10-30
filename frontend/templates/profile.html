@@ -1,26 +1,71 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mon Profil</title>
+  <title>My Profile</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style_profile.css') }}">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style_transition.css') }}">
 </head>
 <body>
   <div class="container">
-    <aside class="sidebar">
-      <div class="logo"><i class="fa-solid fa-flag"></i></div>
-      <nav class="menu">
-        <ul>
-          <li><a href="/home"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
-          <li><a href="/settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a></li>
-          <li class="active"><a href="/profile"><i class="fa-solid fa-user"></i><span>Mon Profil</span></a></li>
-          <li><a href="/logout"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a></li>
-        </ul>
+    <!-- ===== Sidebar ===== -->
+    <aside class="sidebar settings-sidebar">
+      <!-- Logo / Home -->
+      <a class="home-logo compact" href="{{ url_for('home') }}" aria-label="Go to Home">
+        <img src="{{ url_for('static', filename='logo/logo_2bg.png') }}" alt="Checkpoint Logo">
+      </a>
+
+      <!-- App Links -->
+      <nav class="settings-top">
+        <a class="settings-top-link" href="{{ url_for('home') }}">
+          <i class="fa-solid fa-house"></i>
+          <span>Home</span>
+        </a>
       </nav>
+
+      <div class="settings-divider"></div>
+
+      <!-- Settings Navigation (Sections) -->
+      <nav class="settings-nav">
+        <div class="nav-section">
+          <div class="nav-title">USER SETTINGS</div>
+          <a class="nav-item" href="{{ url_for('settings') }}"><span>My Account</span></a>
+          <a class="nav-item active" href="{{ url_for('profile') }}"><span>Profiles</span></a>
+          <a class="nav-item" href="#"><span>Content & Social</span></a>
+          <a class="nav-item" href="#"><span>Privacy & Data</span></a>
+          <a class="nav-item" href="#"><span>Family Center</span></a>
+          <a class="nav-item" href="#"><span>Authorized Apps</span></a>
+          <a class="nav-item" href="#"><span>Devices</span></a>
+          <a class="nav-item" href="#"><span>Connections</span></a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-title">APP SETTINGS</div>
+          <a class="nav-item" href="#"><span>Appearance</span></a>
+          <a class="nav-item" href="#"><span>Accessibility</span></a>
+          <a class="nav-item" href="#"><span>Voice & Video</span></a>
+          <a class="nav-item" href="#"><span>Chat</span></a>
+          <a class="nav-item" href="#"><span>Notifications</span></a>
+          <a class="nav-item" href="#"><span>Keyboard Shortcuts</span><span class="badge badge-red">NEW</span></a>
+          <a class="nav-item" href="#"><span>Language</span></a>
+          <a class="nav-item" href="#"><span>Windows Settings</span></a>
+          <a class="nav-item" href="#"><span>Streamer Mode</span></a>
+          <a class="nav-item" href="#"><span>Advanced</span></a>
+        </div>
+      </nav>
+
+      <div class="settings-divider"></div>
+
+      <!-- Logout -->
+      <a class="settings-logout" href="{{ url_for('logout') }}">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        <span>Logout</span>
+      </a>
     </aside>
 
+    <!-- ===== Main Content ===== -->
     <main class="content">
       <header>
         <h1>{{ user.username }}</h1>
@@ -29,7 +74,7 @@
       <div class="profile-card">
         <div class="profile-image">
           {% if user.profile_pic %}
-            <img src="data:image/png;base64,{{ user.profile_pic }}" alt="Photo de profil">
+            <img src="data:image/png;base64,{{ user.profile_pic }}" alt="Profile Picture">
           {% else %}
             <i class="fa-solid fa-circle-user fa-10x"></i>
           {% endif %}

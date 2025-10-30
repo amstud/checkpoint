@@ -1,60 +1,115 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Paramètres du profil</title>
+  <title>Account Settings</title>
+
   <link rel="stylesheet" href="{{ url_for('static', filename='style_settings.css') }}">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style_transition.css') }}">
 </head>
 <body>
   <div class="container">
-    <aside class="sidebar">
-      <div class="logo">
-        <i class="fa-solid fa-flag"></i>
-      </div>
-      <nav class="menu">
-        <ul>
-          <li><a href="/home"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
-          <li class="active"><a href="/settings"><i class="fa-solid fa-gear"></i><span>Settings</span></a></li>
-          <li><a href="/logout"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a></li>
-        </ul>
+    <!-- ===== Sidebar ===== -->
+    <aside class="sidebar settings-sidebar">
+      <!-- Logo / Home -->
+      <a class="home-logo compact" href="{{ url_for('home') }}" aria-label="Go to Home">
+        <img src="{{ url_for('static', filename='logo/logo_2bg.png') }}" alt="Checkpoint Logo">
+      </a>
+
+      <!-- App Links -->
+      <nav class="settings-top">
+        <a class="settings-top-link" href="{{ url_for('home') }}">
+          <i class="fa-solid fa-house"></i>
+          <span>Home</span>
+        </a>
       </nav>
+
+      <div class="settings-divider"></div>
+
+      <!-- Settings Navigation (Sections) -->
+      <nav class="settings-nav">
+        <div class="nav-section">
+          <div class="nav-title">USER SETTINGS</div>
+          <a class="nav-item active" href="{{ url_for('settings') }}"><span>My Account</span></a>
+          <a class="nav-item" href="{{ url_for('profile') }}"><span>Profiles</span></a>
+          <a class="nav-item" href="#"><span>Content & Social</span></a>
+          <a class="nav-item" href="#"><span>Privacy & Data</span></a>
+          <a class="nav-item" href="#"><span>Family Center</span></a>
+          <a class="nav-item" href="#"><span>Authorized Apps</span></a>
+          <a class="nav-item" href="#"><span>Devices</span></a>
+          <a class="nav-item" href="#"><span>Connections</span></a>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-title">APP SETTINGS</div>
+          <a class="nav-item" href="#"><span>Appearance</span></a>
+          <a class="nav-item" href="#"><span>Accessibility</span></a>
+          <a class="nav-item" href="#"><span>Voice & Video</span></a>
+          <a class="nav-item" href="#"><span>Chat</span></a>
+          <a class="nav-item" href="#"><span>Notifications</span></a>
+          <a class="nav-item" href="#"><span>Keyboard Shortcuts</span><span class="badge badge-red">NEW</span></a>
+          <a class="nav-item" href="#"><span>Language</span></a>
+          <a class="nav-item" href="#"><span>Windows Settings</span></a>
+          <a class="nav-item" href="#"><span>Streamer Mode</span></a>
+          <a class="nav-item" href="#"><span>Advanced</span></a>
+        </div>
+      </nav>
+
+      <div class="settings-divider"></div>
+
+      <!-- Logout -->
+      <a class="settings-logout" href="{{ url_for('logout') }}">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        <span>Logout</span>
+      </a>
     </aside>
 
+    <!-- ===== Main Content ===== -->
     <main class="content">
       <header>
-        <h1>Paramètres du profil</h1>
-        <p>Modifie tes informations personnelles</p>
+        <h1>Account Settings</h1>
+        <p>Edit your personal information</p>
       </header>
 
-      <form class="settings-form" method="POST" action="/update_profile" enctype="multipart/form-data">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="alerts">
+            {% for category, msg in messages %}
+              <div class="alert {{ category }}">{{ msg }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form class="settings-form" method="POST" action="{{ url_for('update_profile') }}" enctype="multipart/form-data" novalidate>
         <div class="form-group">
-          <label for="username">Nom d’utilisateur</label>
-          <input type="text" id="username" name="username" value="{{ user.username }}" required>
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" value="{{ user.username }}" required autocomplete="username">
         </div>
 
         <div class="form-group">
-          <label for="email">Adresse email</label>
-          <input type="email" id="email" name="email" value="{{ user.email }}" required>
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" value="{{ user.email }}" required autocomplete="email">
         </div>
 
         <div class="form-group">
-          <label for="password">Nouveau mot de passe</label>
-          <input type="password" id="password" name="password" placeholder="Laisse vide pour ne pas changer">
+          <label for="password">New Password</label>
+          <input type="password" id="password" name="password" placeholder="Leave empty to keep current" autocomplete="new-password">
         </div>
 
         <div class="form-group">
-          <label for="bio">Infos joueur</label>
-          <textarea id="bio" name="bio" rows="3" placeholder="Ex : Joueur PS5 passionné de RPG...">{{ user.bio }}</textarea>
+          <label for="bio">Player Info</label>
+          <textarea id="bio" name="bio" rows="3" placeholder="Ex: PS5 player passionate about RPGs...">{{ user.bio }}</textarea>
         </div>
 
         <div class="form-group">
-          <label for="avatar">Photo de profil</label>
+          <label for="avatar">Profile Picture</label>
           <input type="file" id="avatar" name="avatar" accept="image/*">
         </div>
 
-        <button type="submit" class="btn-save"> Enregistrer les modifications</button>
+        <button type="submit" class="btn-save">Save Changes</button>
       </form>
     </main>
   </div>
