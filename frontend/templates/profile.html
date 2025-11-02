@@ -1,90 +1,168 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ ((user.theme or 'dark') | trim | lower) }}">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Profile</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style_profile.css') }}">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Profile • Checkpoint</title>
+
+  <!-- Transitions (optionnel) -->
   <link rel="stylesheet" href="{{ url_for('static', filename='style_transition.css') }}">
+
+  <!-- Font Awesome (icônes) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+
+  <!-- Feuille principale -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style_profile.css') }}">
+
+  <!-- Filet de sécurité thème (force dark|light) -->
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var v = (html.getAttribute('data-theme') || 'dark').trim().toLowerCase();
+      if (v !== 'light' && v !== 'dark') v = 'dark';
+      html.setAttribute('data-theme', v);
+    })();
+  </script>
+
+  <!-- Filet de sécurité mise en page (logout fixe & nav scroll) -->
+  <style>
+    .sidebar.settings-sidebar{
+      display:flex; flex-direction:column;
+      position:relative; overflow:hidden;
+      padding-bottom:72px; /* espace pour le bouton logout */
+    }
+    .settings-nav{
+      flex:1 1 auto; overflow-y:auto; padding-right:6px;
+      scrollbar-width:thin; scrollbar-color: rgba(127,127,127,.45) transparent;
+    }
+    .settings-nav::-webkit-scrollbar{ width:8px; }
+    .settings-nav::-webkit-scrollbar-thumb{ background: rgba(127,127,127,.45); border-radius:8px; }
+    .settings-nav::-webkit-scrollbar-track{ background: transparent; }
+
+    /* Bouton logout identique partout, ancré en bas */
+    .settings-logout{
+      position:absolute; left:14px; right:14px; bottom:14px;
+      display:flex; align-items:center; gap:12px;
+      padding:12px 14px; border-radius:12px;
+      background:#b3261e; color:#fff; text-decoration:none;
+      border:1px solid var(--line);
+      transition: filter .15s ease, transform .06s ease;
+      z-index:1;
+    }
+    .settings-logout i{ font-size:18px; color:#fff; }
+    .settings-logout:hover{ filter:brightness(1.08); }
+    .settings-logout:active{ transform: translateY(1px); }
+    html[data-theme="light"] .settings-logout{ border-color: rgba(0,0,0,.08); }
+  </style>
 </head>
+
 <body>
   <div class="container">
+
     <!-- ===== Sidebar ===== -->
-    <aside class="sidebar settings-sidebar">
-      <!-- Logo / Home -->
+    <aside class="sidebar settings-sidebar" role="navigation" aria-label="Settings sidebar">
+      <!-- Logo -->
       <a class="home-logo compact" href="{{ url_for('home') }}" aria-label="Go to Home">
         <img src="{{ url_for('static', filename='logo/logo_2bg.png') }}" alt="Checkpoint Logo">
       </a>
 
-      <!-- App Links -->
+      <!-- Lien Home -->
       <nav class="settings-top">
         <a class="settings-top-link" href="{{ url_for('home') }}">
-          <i class="fa-solid fa-house"></i>
-          <span>Home</span>
+          <i class="fa-solid fa-house"></i><span>Home</span>
         </a>
       </nav>
 
       <div class="settings-divider"></div>
 
-      <!-- Settings Navigation (Sections) -->
-      <nav class="settings-nav">
+      <!-- Bloc qui SCROLLE (et seulement lui) -->
+      <nav class="settings-nav" aria-label="Settings sections">
+        <!-- USER SETTINGS -->
         <div class="nav-section">
           <div class="nav-title">USER SETTINGS</div>
-          <a class="nav-item" href="{{ url_for('settings') }}"><span>My Account</span></a>
-          <a class="nav-item active" href="{{ url_for('profile') }}"><span>Profiles</span></a>
-          <a class="nav-item" href="#"><span>Content & Social</span></a>
-          <a class="nav-item" href="#"><span>Privacy & Data</span></a>
-          <a class="nav-item" href="#"><span>Family Center</span></a>
-          <a class="nav-item" href="#"><span>Authorized Apps</span></a>
-          <a class="nav-item" href="#"><span>Devices</span></a>
-          <a class="nav-item" href="#"><span>Connections</span></a>
+
+          <a class="nav-item" href="{{ url_for('settings') }}">
+            <i class="fa-regular fa-user"></i><span>My Account</span>
+          </a>
+
+          <a class="nav-item active" href="{{ url_for('profile') }}">
+            <i class="fa-solid fa-id-badge"></i><span>Profiles</span>
+          </a>
+
+          <a class="nav-item" href="#"><i class="fa-regular fa-comments"></i><span>Content & Social</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-user-shield"></i><span>Privacy & Data</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-people-roof"></i><span>Family Center</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-plug"></i><span>Authorized Apps</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-desktop"></i><span>Devices</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-link"></i><span>Connections</span></a>
         </div>
 
+        <!-- APP SETTINGS -->
         <div class="nav-section">
           <div class="nav-title">APP SETTINGS</div>
-          <a class="nav-item" href="#"><span>Appearance</span></a>
-          <a class="nav-item" href="#"><span>Accessibility</span></a>
-          <a class="nav-item" href="#"><span>Voice & Video</span></a>
-          <a class="nav-item" href="#"><span>Chat</span></a>
-          <a class="nav-item" href="#"><span>Notifications</span></a>
-          <a class="nav-item" href="#"><span>Keyboard Shortcuts</span><span class="badge badge-red">NEW</span></a>
-          <a class="nav-item" href="#"><span>Language</span></a>
-          <a class="nav-item" href="#"><span>Windows Settings</span></a>
-          <a class="nav-item" href="#"><span>Streamer Mode</span></a>
-          <a class="nav-item" href="#"><span>Advanced</span></a>
+
+          <a class="nav-item" href="{{ url_for('settings_appearance') }}">
+            <i class="fa-regular fa-sun"></i><span>Appearance</span>
+            <span class="badge badge-red">NEW</span>
+          </a>
+
+    
+          <a class="nav-item" href="#"><i class="fa-solid fa-person"></i><span>Accessibility</span></a>
+
+          <a class="nav-item" href="#"><i class="fa-solid fa-microphone"></i><span>Voice & Video</span></a>
+          <a class="nav-item" href="#"><i class="fa-regular fa-message"></i><span>Chat</span></a>
+          <a class="nav-item" href="#"><i class="fa-regular fa-bell"></i><span>Notifications</span></a>
+          <a class="nav-item" href="#"><i class="fa-regular fa-keyboard"></i><span>Keyboard Shortcuts</span></a>
+          <a class="nav-item" href="#"><i class="fa-regular fa-flag"></i><span>Language</span></a>
+          <a class="nav-item" href="#"><i class="fa-brands fa-windows"></i><span>Windows Settings</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-tower-broadcast"></i><span>Streamer Mode</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-screwdriver-wrench"></i><span>Advanced</span></a>
         </div>
       </nav>
 
       <div class="settings-divider"></div>
 
-      <!-- Logout -->
+      <!-- Logout collé en bas (ne scrolle pas) -->
       <a class="settings-logout" href="{{ url_for('logout') }}">
-        <i class="fa-solid fa-arrow-right-from-bracket"></i>
-        <span>Logout</span>
+        <i class="fa-solid fa-arrow-right-from-bracket"></i><span>Logout</span>
       </a>
     </aside>
 
     <!-- ===== Main Content ===== -->
-    <main class="content">
-      <header>
+    <main class="content" role="main">
+      <header class="header">
         <h1>{{ user.username }}</h1>
+        <p class="subtitle">Your public profile</p>
       </header>
 
-      <div class="profile-card">
+      <!-- Carte profil -->
+      <section class="profile-card" aria-labelledby="profile-title">
         <div class="profile-image">
           {% if user.profile_pic %}
-            <img src="data:image/png;base64,{{ user.profile_pic }}" alt="Profile Picture">
+            <img src="data:image/png;base64,{{ user.profile_pic }}" alt="Profile Picture of {{ user.username }}">
           {% else %}
-            <i class="fa-solid fa-circle-user fa-10x"></i>
+            <i class="fa-solid fa-circle-user fa-10x" aria-hidden="true"></i>
           {% endif %}
         </div>
+
         <div class="profile-info">
-          <h2>{{ user.username }}</h2>
-          <p>{{ user.bio }}</p>
+          <h2 id="profile-title">{{ user.username }}</h2>
+          <p class="profile-bio">{{ user.bio or 'None' }}</p>
+
+          <div class="profile-meta">
+            <div class="meta-item">
+              <i class="fa-regular fa-calendar"></i>
+              Joined: {{ user.created_at.strftime('%Y-%m-%d') if user.created_at else '—' }}
+            </div>
+            <div class="meta-item">
+              <i class="fa-regular fa-id-card"></i>
+              ID: {{ user.id }}
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </main>
+
   </div>
 </body>
 </html>

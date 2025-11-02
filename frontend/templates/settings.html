@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ (user.theme if user else 'dark') or 'dark' }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,60 +11,75 @@
 </head>
 <body>
   <div class="container">
-    <!-- ===== Sidebar ===== -->
-    <aside class="sidebar settings-sidebar">
-      <!-- Logo / Home -->
+<!-- ===== Sidebar ===== -->
+    <aside class="sidebar settings-sidebar" role="navigation" aria-label="Settings sidebar">
+      <!-- Logo up top -->
       <a class="home-logo compact" href="{{ url_for('home') }}" aria-label="Go to Home">
         <img src="{{ url_for('static', filename='logo/logo_2bg.png') }}" alt="Checkpoint Logo">
       </a>
 
-      <!-- App Links -->
+      <!-- Top link -->
       <nav class="settings-top">
         <a class="settings-top-link" href="{{ url_for('home') }}">
-          <i class="fa-solid fa-house"></i>
-          <span>Home</span>
+          <i class="fa-solid fa-house"></i><span>Home</span>
         </a>
       </nav>
 
       <div class="settings-divider"></div>
 
-      <!-- Settings Navigation (Sections) -->
-      <nav class="settings-nav">
+      <!-- USER SETTINGS -->
+      <nav class="settings-nav" aria-label="User settings">
         <div class="nav-section">
           <div class="nav-title">USER SETTINGS</div>
-          <a class="nav-item active" href="{{ url_for('settings') }}"><span>My Account</span></a>
-          <a class="nav-item" href="{{ url_for('profile') }}"><span>Profiles</span></a>
-          <a class="nav-item" href="#"><span>Content & Social</span></a>
-          <a class="nav-item" href="#"><span>Privacy & Data</span></a>
-          <a class="nav-item" href="#"><span>Family Center</span></a>
-          <a class="nav-item" href="#"><span>Authorized Apps</span></a>
-          <a class="nav-item" href="#"><span>Devices</span></a>
-          <a class="nav-item" href="#"><span>Connections</span></a>
+
+
+                 <!-- Active = Profiles -->
+          <a class="nav-item active" href="{{ url_for('settings') }}">
+            <i class="fa-regular fa-user"></i><span>My Account</span>
+          </a>
+
+          <a class="nav-item" href="{{ url_for('profile') }}">
+            <i class="fa-solid fa-id-badge"></i><span>Profiles</span>
+          </a>
+
+          <a class="nav-item" href="#"><i class="fa-regular fa-comments"></i><span>Content & Social</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-user-shield"></i><span>Privacy & Data</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-people-roof"></i><span>Family Center</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-plug"></i><span>Authorized Apps</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-desktop"></i><span>Devices</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-link"></i><span>Connections</span></a>
         </div>
 
+        <!-- APP SETTINGS -->
         <div class="nav-section">
           <div class="nav-title">APP SETTINGS</div>
-          <a class="nav-item" href="#"><span>Appearance</span></a>
-          <a class="nav-item" href="#"><span>Accessibility</span></a>
-          <a class="nav-item" href="#"><span>Voice & Video</span></a>
-          <a class="nav-item" href="#"><span>Chat</span></a>
-          <a class="nav-item" href="#"><span>Notifications</span></a>
-          <a class="nav-item" href="#"><span>Keyboard Shortcuts</span><span class="badge badge-red">NEW</span></a>
-          <a class="nav-item" href="#"><span>Language</span></a>
-          <a class="nav-item" href="#"><span>Windows Settings</span></a>
-          <a class="nav-item" href="#"><span>Streamer Mode</span></a>
-          <a class="nav-item" href="#"><span>Advanced</span></a>
+
+          <a class="nav-item" href="{{ url_for('settings_appearance') }}">
+            <i class="fa-regular fa-sun"></i><span>Appearance</span>
+            <span class="badge badge-red">NEW</span>
+          </a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-person"></i><span>Accessibility</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-microphone"></i><span>Voice & Video</span></a>
+          <a class="nav-item" href="#"><i class="fa-regular fa-message"></i><span>Chat</span></a>
+          <a class="nav-item" href="#"><i class="fa-regular fa-bell"></i><span>Notifications</span></a>
+          <a class="nav-item" href="#">
+            <i class="fa-regular fa-keyboard"></i><span>Keyboard Shortcuts</span>
+          </a>
+          <a class="nav-item" href="#"><i class="fa-regular fa-flag"></i><span>Language</span></a>
+          <a class="nav-item" href="#"><i class="fa-brands fa-windows"></i><span>Windows Settings</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-tower-broadcast"></i><span>Streamer Mode</span></a>
+          <a class="nav-item" href="#"><i class="fa-solid fa-screwdriver-wrench"></i><span>Advanced</span></a>
         </div>
       </nav>
 
       <div class="settings-divider"></div>
 
-      <!-- Logout -->
+      <!-- Logout collé en bas -->
       <a class="settings-logout" href="{{ url_for('logout') }}">
-        <i class="fa-solid fa-arrow-right-from-bracket"></i>
-        <span>Logout</span>
+        <i class="fa-solid fa-arrow-right-from-bracket"></i><span>Logout</span>
       </a>
     </aside>
+
 
     <!-- ===== Main Content ===== -->
     <main class="content">

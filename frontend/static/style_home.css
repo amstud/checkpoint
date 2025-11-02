@@ -5,29 +5,55 @@
   margin: 0; padding: 0; box-sizing: border-box;
 }
 
-/* ===== Theme ===== */
+/* ===== Theme tokens (génériques) ===== */
 :root{
-  --primary-color: #FFD400;        /* gold accent */
-  --primary-ink: #111111;
-  --bg-dark-1: #050505;            /* almost black */
-  --bg-dark-2: #1a1a1a;            /* lighter black */
-  --panel: rgba(255,255,255,0.05);
+  --primary-color: #FFD400;        /* accent */
+  --primary-ink: #111111;          /* texte sur fond accent */
+  --bg-dark-1: #050505;            /* fond gradient 1 */
+  --bg-dark-2: #1a1a1a;            /* fond gradient 2 / panneaux pleins */
+  --panel: rgba(255,255,255,0.05); /* panneau translucide */
   --panel-2: rgba(255,255,255,0.08);
   --line: rgba(255,255,255,0.12);
   --muted: rgba(255,255,255,0.75);
   --sidebar-width: 280px;
   --sidebar-collapsed-width: 80px;
   --transition-speed: 0.3s;
+
+  /* Confort de lecture */
+  --text-high: #F5F5F5;            /* override en light: #111111 */
+  --text-inverse: #0E0E0E;
+
+  /* NOUVEAU : fond du gros panneau .container */
+  --container-bg: rgba(18,18,18,0.96);
 }
+
+/* ===== Surcharges thème clair ===== */
+:root[data-theme="light"]{
+  --bg-dark-1: #f5f6f8;
+  --bg-dark-2: #ffffff;
+
+  --panel: rgba(0,0,0,0.04);
+  --panel-2: rgba(0,0,0,0.08);
+  --line: rgba(0,0,0,0.12);
+  --muted: rgba(0,0,0,0.65);
+
+  --text-high: #111111;
+
+  /* .container devient clair */
+  --container-bg: rgba(255,255,255,0.96);
+
+  color-scheme: light;
+}
+:root[data-theme="dark"]{ color-scheme: dark; }
 
 /* ===== App canvas ===== */
 body{
-  background: linear-gradient(145deg, var(--bg-dark-1) 0%, #1a1a1a 105%, var(--bg-dark-2) 100%);
+  background: linear-gradient(145deg, var(--bg-dark-1) 0%, var(--bg-dark-2) 60%, var(--bg-dark-2) 100%);
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #F5F5F5;
+  color: var(--text-high);
   overflow: hidden;
 }
 
@@ -36,7 +62,7 @@ body{
   display: flex;
   width: 90%;
   height: 85vh;
-  background: rgba(18,18,18,0.96);
+  background: var(--container-bg);          /* <= utilisera clair/sombre */
   border-radius: 24px;
   border: 1px solid var(--line);
   box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.03);
@@ -50,7 +76,7 @@ body{
   width: var(--sidebar-width);
   height: 100%;
   padding: 30px 15px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+  background: linear-gradient(180deg, var(--panel), rgba(255,255,255,0.02));
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -104,16 +130,18 @@ body{
   display:flex;
   align-items:center;
   gap:12px;
-  color:#EDEDED;
+  color: var(--text-high);
   padding:12px 16px;
   text-decoration:none;
   font-weight:500;
   letter-spacing:.3px;
+  opacity: 0.92;
 }
 
 .menu a i{
   font-size:20px;
-  color:#EDEDED;
+  color: var(--text-high);
+  opacity: 0.92;
 }
 
 /* ===== Profile preview ===== */
@@ -136,12 +164,12 @@ body{
 .user-info h3{
   font-size:16px;
   font-weight:600;
-  color:#FAFAFA;
+  color: var(--text-high);
 }
 
 .user-info p{
   font-size:12px;
-  color:var(--muted);
+  color: var(--muted);
 }
 
 /* ===== Main content ===== */
@@ -160,12 +188,12 @@ header h1{
   font-size:32px;
   font-weight:700;
   margin-bottom:6px;
-  color: #fff;
+  color: var(--text-high);
 }
 
 header p{
   font-size:15px;
-  color:var(--muted);
+  color: var(--muted);
 }
 
 /* ===== Cards ===== */
@@ -190,7 +218,7 @@ header p{
 .card:hover{
   transform: translateY(-4px);
   box-shadow: 0 14px 36px rgba(0,0,0,.35);
-  border-color: rgba(255,255,255,.18);
+  border-color: var(--line);
 }
 
 .card-icon{
@@ -202,7 +230,7 @@ header p{
   display:flex;
   align-items:center;
   justify-content:center;
-  box-shadow: 0 8px 18px rgba(255,212,0,.18),
+  box-shadow: 0 8px 18px rgba(0,0,0,.18),
               inset 0 0 0 1px rgba(0,0,0,.15);
 }
 
@@ -212,12 +240,12 @@ header p{
   font-size:22px;
   font-weight:700;
   margin-bottom:4px;
-  color:#FFF;
+  color: var(--text-high);
 }
 
 .card-info p{
   font-size:13.5px;
-  color:var(--muted);
+  color: var(--muted);
 }
 
 /* ===== Responsive ===== */
@@ -249,7 +277,7 @@ header p{
 }
 
 .home-logo img {
-  width: 30%; /* Ajuste selon la taille du logo */
+  width: 30%;
   height: auto;
   filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.6))
           drop-shadow(0 0 12px rgba(255, 215, 0, 0.4));
@@ -267,17 +295,6 @@ header p{
 
 /* Animation apparition */
 @keyframes homeLogoFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
-
-
-
-
