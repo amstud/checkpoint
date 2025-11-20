@@ -43,8 +43,10 @@
           <li class="active">
             <a href="{{ url_for('schedule') }}"><i class="fa-solid fa-calendar-days"></i><span>Schedule</span></a>
           </li>
-          <li>
-            <a href="#"><i class="fa-solid fa-message"></i><span>Messages</span></a>
+           <li>
+            <a class="nav-item" href="{{ url_for('friends') }}">
+              <i class="fa-solid fa-message"></i><span>Messages</span>
+            </a>
           </li>
           <li>
             <a href="#"><i class="fa-solid fa-football"></i><span>Activities</span></a>

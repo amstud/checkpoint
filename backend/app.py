@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, session, g
+from flask import Flask, render_template, request, redirect, session, g, flash
 import sqlite3
 import os
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -30,6 +30,8 @@ def get_conn():
 def init_db():
     conn = get_conn()
     c = conn.cursor()
+
+    # Users
     c.execute(
         """
         CREATE TABLE IF NOT EXISTS users (
@@ -42,12 +44,41 @@ def init_db():
             theme TEXT DEFAULT 'dark',
             primary_color TEXT,
             bg_color TEXT,
-            ink_color TEXT
+            ink_color TEXT,
+            status TEXT DEFAULT 'online'
         )
         """
     )
+
+    # Friendships (symmetric links stored twice: (A,B) and (B,A))
+    c.execute(
+        """
+        CREATE TABLE IF NOT EXISTS friends (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            friend TEXT NOT NULL,
+            UNIQUE(user, friend)
+        )
+        """
+    )
+
+    # Friend requests
+    c.execute(
+        """
+        CREATE TABLE IF NOT EXISTS friend_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            from_user TEXT NOT NULL,
+            to_user TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',  -- pending / accepted / declined
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(from_user, to_user)
+        )
+        """
+    )
+
     conn.commit()
     conn.close()
+
 
 def add_columns_if_missing():
     conn = get_conn()
@@ -59,13 +90,16 @@ def add_columns_if_missing():
         "ALTER TABLE users ADD COLUMN primary_color TEXT",
         "ALTER TABLE users ADD COLUMN bg_color TEXT",
         "ALTER TABLE users ADD COLUMN ink_color TEXT",
+        "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'online'",
     ]:
         try:
             c.execute(sql)
         except sqlite3.OperationalError:
+            # column already exists
             pass
     conn.commit()
     conn.close()
+
 
 init_db()
 add_columns_if_missing()
@@ -75,7 +109,7 @@ add_columns_if_missing()
 # ----------------------
 @app.before_request
 def load_user():
-    """Charge l'utilisateur courant dans g.user (ou None)."""
+    """Load the current user into g.user (or None)."""
     g.user = None
     uname = session.get("username")
     if not uname:
@@ -83,8 +117,12 @@ def load_user():
     conn = get_conn()
     c = conn.cursor()
     c.execute(
-        "SELECT username, profile_pic, bio, theme, primary_color, bg_color, ink_color "
-        "FROM users WHERE username = ?",
+        """
+        SELECT username, profile_pic, bio, theme,
+               primary_color, bg_color, ink_color, status
+        FROM users
+        WHERE username = ?
+        """,
         (uname,),
     )
     row = c.fetchone()
@@ -98,13 +136,16 @@ def load_user():
             "primary_color": row[4] or "#FFD400",
             "bg_color": row[5] or "#1a1a1a",
             "ink_color": row[6] or "#111111",
+            "status": row[7] or "online",
         }
+
 
 @app.context_processor
 def inject_globals():
     """
-    1) Injecte 'user' (ou None) pour éviter Jinja 'user is undefined'.
-    2) Injecte 'current_theme' et, si custom, des CSS variables à surcharger.
+    1) Inject 'user' (or None) to avoid Jinja 'user is undefined'.
+    2) Inject 'current_theme' and, if custom, override CSS variables.
+    3) Inject current status (_status / _dot / _status_label).
     """
     user = getattr(g, "user", None)
     theme = (user and user.get("theme")) or "dark"
@@ -118,18 +159,30 @@ def inject_globals():
             "--primary-ink": user.get("ink_color") or "#111111",
         }
 
-    # statut par défaut
-    _status = "online"
-    _dot = "dot-online"
-    _status_label = "Online"
+    # current (persistent) status
+    status = (user and user.get("status")) or "online"
+    if status not in ("online", "idle", "dnd", "invisible"):
+        status = "online"
+
+    dot_class = {
+        "online": "dot-online",
+        "idle": "dot-idle",
+        "dnd": "dot-dnd",
+        "invisible": "dot-invisible",
+    }.get(status, "dot-online")
+
+    if status == "dnd":
+        status_label = "Do Not Disturb"
+    else:
+        status_label = status.capitalize()
 
     return {
         "user": user,
         "current_theme": theme,
         "custom_css_vars": custom_css_vars,
-        "_status": _status,
-        "_dot": _dot,
-        "_status_label": _status_label,
+        "_status": status,
+        "_dot": dot_class,
+        "_status_label": status_label,
     }
 
 # ---------
@@ -138,6 +191,7 @@ def inject_globals():
 @app.route("/")
 def index():
     return render_template("authentification.html")
+
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -153,7 +207,7 @@ def register():
     c.execute("SELECT 1 FROM users WHERE username = ?", (username,))
     if c.fetchone():
         conn.close()
-        return "Nom d’utilisateur déjà pris", 400
+        return "Username is already taken", 400
 
     hashed_password = generate_password_hash(password)
     c.execute(
@@ -163,6 +217,7 @@ def register():
     conn.commit()
     conn.close()
     return redirect("/")
+
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -181,7 +236,8 @@ def login():
     if row and check_password_hash(row[0], password):
         session["username"] = username
         return redirect("/home")
-    return "Nom d’utilisateur ou mot de passe incorrect", 401
+    return "Incorrect username or password", 401
+
 
 @app.route("/home")
 def home():
@@ -189,11 +245,13 @@ def home():
         return redirect("/")
     return render_template("home.html")
 
+
 @app.route("/schedule")
 def schedule():
     if "username" not in session:
         return redirect("/")
     return render_template("schedule.html")
+
 
 @app.route("/settings")
 def settings():
@@ -222,6 +280,7 @@ def settings():
     }
     return render_template("settings.html", user=user_data)
 
+
 @app.route("/profile")
 def profile():
     if "username" not in session:
@@ -245,6 +304,7 @@ def profile():
         "profile_pic": u[2],
     }
     return render_template("profile.html", user=user_data)
+
 
 @app.route("/logout")
 def logout():
@@ -277,7 +337,7 @@ def settings_appearance():
         }
         return render_template("settings_appearance.html", user=user_theme)
 
-    # POST → sauvegarde
+    # POST → save
     theme = (request.form.get("theme") or "dark").strip()
     primary_color = request.form.get("primary_color") or None
     bg_color = request.form.get("bg_color") or None
@@ -299,39 +359,42 @@ def settings_appearance():
     return redirect("/settings/appearance")
 
 # ---------------------------
-# Profile update (account) — UNIQUE
+# Profile update (account)
 # ---------------------------
 @app.route("/update_profile", methods=["POST"])
 def update_profile():
     if "username" not in session:
         return redirect("/")
 
-    # Champs du formulaire "My Account"
+    # Fields from the "My Account" form
     username = request.form.get("username", "").strip()
     email = request.form.get("email", "").strip()
     password = request.form.get("password", "")
     bio = request.form.get("bio", "").strip()
 
-    # Avatar (optionnel)
+    # Avatar (optional)
     avatar_file = request.files.get("avatar")
     profile_pic = None
     if avatar_file and avatar_file.filename:
         profile_pic = base64.b64encode(avatar_file.read()).decode("utf-8")
 
-    # Vérifs de base
+    # Basic checks
     if not username or not email:
         return "Username and email are required", 400
 
     conn = get_conn()
     c = conn.cursor()
 
-    # username déjà pris par un autre ?
-    c.execute("SELECT id FROM users WHERE username = ? AND username != ?", (username, session["username"]))
+    # Username already taken by someone else?
+    c.execute(
+        "SELECT id FROM users WHERE username = ? AND username != ?",
+        (username, session["username"]),
+    )
     if c.fetchone():
         conn.close()
-        return "Nom d’utilisateur déjà pris", 400
+        return "Username is already taken", 400
 
-    # Build UPDATE dynamique
+    # Build dynamic UPDATE
     fields = ["username = ?", "email = ?", "bio = ?"]
     params = [username, email, bio]
 
@@ -348,9 +411,306 @@ def update_profile():
     conn.commit()
     conn.close()
 
-    # maj session si le pseudo change
+    # Update session if username changed
     session["username"] = username
     return redirect("/settings")
+
+# ---------------------------
+# Friends / friend requests
+# ---------------------------
+
+def _get_friend_context(username: str):
+    """Return (friends_list, incoming_requests, outgoing_requests) for a user.
+
+    friends_list = [{username, status, profile_pic}, ...]
+    incoming_requests = [{id, from_user, profile_pic}, ...]
+    """
+    conn = get_conn()
+    c = conn.cursor()
+
+    # Accepted friends (with status + avatar)
+    c.execute(
+        """
+        SELECT u.username, u.status, u.profile_pic
+        FROM friends f
+        JOIN users u ON u.username = f.friend
+        WHERE f.user = ?
+        ORDER BY u.username COLLATE NOCASE
+        """,
+        (username,),
+    )
+    friends_rows = c.fetchall()
+
+    # Incoming requests (pending) + requester's avatar
+    c.execute(
+        """
+        SELECT fr.id, fr.from_user, u.profile_pic
+        FROM friend_requests fr
+        JOIN users u ON u.username = fr.from_user
+        WHERE fr.to_user = ? AND fr.status = 'pending'
+        ORDER BY fr.created_at ASC
+        """,
+        (username,),
+    )
+    incoming_rows = c.fetchall()
+
+    # Outgoing requests
+    c.execute(
+        "SELECT id, to_user, status FROM friend_requests "
+        "WHERE from_user = ? ORDER BY created_at DESC",
+        (username,),
+    )
+    outgoing_rows = c.fetchall()
+
+    conn.close()
+
+    friends_list = [
+        {
+            "username": r[0],
+            "status": (r[1] or "online").lower(),   # normalized status
+            "profile_pic": r[2],                    # base64 or None
+        }
+        for r in friends_rows
+    ]
+
+    incoming_requests = [
+        {"id": r[0], "from_user": r[1], "profile_pic": r[2]}
+        for r in incoming_rows
+    ]
+
+    outgoing_requests = [
+        {"id": r[0], "to_user": r[1], "status": r[2]}
+        for r in outgoing_rows
+    ]
+
+    return friends_list, incoming_requests, outgoing_requests
+
+
+@app.route("/friends")
+def friends():
+    if "username" not in session:
+        return redirect("/")
+
+    username = session["username"]
+    friends_list, incoming_requests, outgoing_requests = _get_friend_context(username)
+
+    view = request.args.get("view", "online")
+    if view not in ("online", "all"):
+        view = "online"
+
+    return render_template(
+        "friends.html",
+        friends=friends_list,
+        incoming_requests=incoming_requests,
+        outgoing_requests=outgoing_requests,
+        view=view,
+    )
+
+
+@app.route("/friends/add")
+def friends_add():
+    if "username" not in session:
+        return redirect("/")
+
+    username = session["username"]
+    friends_list, incoming_requests, outgoing_requests = _get_friend_context(username)
+
+    return render_template(
+        "friends_add.html",
+        friends=friends_list,
+        incoming_requests=incoming_requests,
+        outgoing_requests=outgoing_requests,
+    )
+
+
+@app.route("/add_friend", methods=["POST"])
+def add_friend():
+    """Create a friend request (pending) with feedback messages."""
+    if "username" not in session:
+        return redirect("/")
+
+    current = session["username"]
+    friend_name = (request.form.get("friend") or "").strip()
+
+    if not friend_name:
+        flash("Enter a username.", "error")
+        return redirect("/friends/add")
+
+    if friend_name == current:
+        flash("You can't add yourself.", "error")
+        return redirect("/friends/add")
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # Check that the user exists
+    c.execute("SELECT 1 FROM users WHERE username = ?", (friend_name,))
+    if not c.fetchone():
+        conn.close()
+        flash("This user does not exist.", "error")
+        return redirect("/friends/add")
+
+    # Already friends?
+    c.execute(
+        "SELECT 1 FROM friends WHERE user = ? AND friend = ?",
+        (current, friend_name),
+    )
+    if c.fetchone():
+        conn.close()
+        flash("You are already friends.", "info")
+        return redirect("/friends/add")
+
+    # Friend request already sent BY you and still pending?
+    c.execute(
+        """
+        SELECT status FROM friend_requests
+        WHERE from_user = ? AND to_user = ?
+        ORDER BY id DESC LIMIT 1
+        """,
+        (current, friend_name),
+    )
+    row = c.fetchone()
+    if row and row[0] == "pending":
+        conn.close()
+        flash("You already sent a friend request to this user.", "info")
+        return redirect("/friends/add")
+
+    # Existing pending incoming request from them?
+    c.execute(
+        """
+        SELECT id, status FROM friend_requests
+        WHERE from_user = ? AND to_user = ?
+        ORDER BY id DESC LIMIT 1
+        """,
+        (friend_name, current),
+    )
+    row = c.fetchone()
+    if row and row[1] == "pending":
+        conn.close()
+        flash(
+            "This user already sent you a request. Go to the Messages tab to accept it.",
+            "info",
+        )
+        return redirect("/friends/add")
+
+    # Otherwise: create / reactivate a new request
+    c.execute(
+        """
+        INSERT INTO friend_requests (from_user, to_user, status)
+        VALUES (?, ?, 'pending')
+        ON CONFLICT(from_user, to_user)
+        DO UPDATE SET status = 'pending', created_at = CURRENT_TIMESTAMP
+        """,
+        (current, friend_name),
+    )
+
+    conn.commit()
+    conn.close()
+    flash(f"Friend request sent to {friend_name}.", "success")
+    return redirect("/friends/add")
+
+
+@app.route("/friend_requests/<int:req_id>/accept", methods=["POST"])
+def accept_friend_request(req_id):
+    """Accept a friend request: create the friendship and mark request as accepted."""
+    if "username" not in session:
+        return redirect("/")
+
+    current = session["username"]
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # Fetch the request
+    c.execute(
+        "SELECT from_user, to_user, status FROM friend_requests WHERE id = ?",
+        (req_id,),
+    )
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return redirect("/friends")
+
+    from_user, to_user, status = row
+
+    # Only the receiver can accept
+    if to_user != current or status != "pending":
+        conn.close()
+        return redirect("/friends")
+
+    # Mark as accepted
+    c.execute(
+        "UPDATE friend_requests SET status = 'accepted' WHERE id = ?",
+        (req_id,),
+    )
+
+    # Create friendship links in both directions
+    c.execute(
+        "INSERT OR IGNORE INTO friends (user, friend) VALUES (?, ?)",
+        (from_user, to_user),
+    )
+    c.execute(
+        "INSERT OR IGNORE INTO friends (user, friend) VALUES (?, ?)",
+        (to_user, from_user),
+    )
+
+    conn.commit()
+    conn.close()
+    return redirect("/friends")
+
+
+@app.route("/remove_friend/<friend>", methods=["POST"])
+def remove_friend(friend):
+    """Remove the friendship in both directions, without flashing on Add Friend page."""
+    if "username" not in session:
+        return redirect("/")
+
+    current = session["username"]
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # Delete the relationship in both directions
+    c.execute("DELETE FROM friends WHERE user = ? AND friend = ?", (current, friend))
+    c.execute("DELETE FROM friends WHERE user = ? AND friend = ?", (friend, current))
+
+    conn.commit()
+    conn.close()
+
+    # No flash, just go back to the friends list (All view)
+    return redirect("/friends?view=all")
+
+# ---------------------------
+# Persistent status (profile panel)
+# ---------------------------
+@app.route("/set_status", methods=["POST"])
+def set_status():
+    """Update the current user's status."""
+    if "username" not in session:
+        return {"error": "unauthenticated"}, 401
+
+    # Support JSON or form
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        new_status = (payload.get("status") or "").strip().lower()
+    else:
+        new_status = (request.form.get("status") or "").strip().lower()
+
+    allowed = {"online", "idle", "dnd", "invisible"}
+    if new_status not in allowed:
+        return {"error": "invalid status"}, 400
+
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute(
+        "UPDATE users SET status = ? WHERE username = ?",
+        (new_status, session["username"]),
+    )
+    conn.commit()
+    conn.close()
+
+    session["status"] = new_status
+    return {"ok": True, "status": new_status}
 
 # -----------
 # Run local

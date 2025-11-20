@@ -26,16 +26,19 @@ function positionPanelFromButton() {
 
     const r = openBtn.getBoundingClientRect();
 
-    // coordonnées pour couvrir le mini-profil :
-    // - même gauche
-    // - bas du panneau aligné sur le bas du mini-profil
+    // même gauche, bas du panel aligné sur le bas du mini-profil
     const desiredLeft = r.left;
     const desiredTop = r.top + r.height - panel.offsetHeight;
 
-    // garde-fous (bords d’écran)
     const margin = 16;
-    const left = Math.max(margin, Math.min(desiredLeft, window.innerWidth - panel.offsetWidth - margin));
-    const top = Math.max(margin, Math.min(desiredTop, window.innerHeight - panel.offsetHeight - margin));
+    const left = Math.max(
+        margin,
+        Math.min(desiredLeft, window.innerWidth - panel.offsetWidth - margin)
+    );
+    const top = Math.max(
+        margin,
+        Math.min(desiredTop, window.innerHeight - panel.offsetHeight - margin)
+    );
 
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
@@ -60,7 +63,7 @@ function updateStatusUI(status) {
     if (meStatusDot) meStatusDot.className = `dot ${info.cls}`;
 
     const ppAvatarDot = document.getElementById('ppAvatarDot');
-    if (ppAvatarDot) ppAvatarDot.className = `pp-avatar-dot ${info.cls}`; // online/idle/dnd/invisible
+    if (ppAvatarDot) ppAvatarDot.className = `pp-avatar-dot ${info.cls}`;
 
     if (meStatusText) meStatusText.textContent = info.text;
 
@@ -70,18 +73,41 @@ function updateStatusUI(status) {
     }
 }
 
+// Normalise un label texte ("Do Not Disturb") vers une valeur de statut ('dnd')
+function normalizeStatusLabel(label) {
+    const t = (label || '').trim().toLowerCase().replace(/\s+/g, '');
+    if (!t) return 'online';
+    if (t === 'donotdisturb') return 'dnd';
+    if (t === 'online') return 'online';
+    if (t === 'idle') return 'idle';
+    if (t === 'dnd') return 'dnd';
+    if (t === 'invisible') return 'invisible';
+    return 'online';
+}
+
+// Envoie le statut au backend pour persistance
+function persistStatus(status) {
+    fetch('/set_status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+    }).catch(() => {
+        // on ignore les erreurs réseau pour ne pas bloquer l'UI
+    });
+}
+
 // ------- Open / Close -------
 function openPanel() {
     positionPanelFromButton();
 
-    // animation d'ouverture (transform-origin: bottom left en CSS)
     requestAnimationFrame(() => {
-        backdrop.hidden = false;
-        panel.classList.add('is-open');
+        if (backdrop) backdrop.hidden = false;
+        if (panel) panel.classList.add('is-open');
     });
 }
 
 function closePanel() {
+    if (!panel || !backdrop) return;
     panel.classList.remove('is-open');
     setTimeout(() => {
         backdrop.hidden = true;
@@ -92,36 +118,41 @@ function closePanel() {
 if (openBtn) openBtn.addEventListener('click', openPanel);
 if (backdrop) backdrop.addEventListener('click', closePanel);
 if (closeBtn) closeBtn.addEventListener('click', closePanel);
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePanel();
+});
 
-// ------- Changement de statut (UI + fermeture auto) -------
+// ------- Changement de statut (UI + POST + fermeture) -------
 document.querySelectorAll('.pp-status').forEach((btn) => {
     btn.addEventListener('click', () => {
-        const status = btn.dataset.status;
+        const status = btn.dataset.status; // online / idle / dnd / invisible
+        if (!status) return;
 
-        document.querySelectorAll('.pp-status').forEach(b => b.classList.remove('is-current'));
+        // bouton actif
+        document.querySelectorAll('.pp-status').forEach((b) =>
+            b.classList.remove('is-current')
+        );
         btn.classList.add('is-current');
 
+        // UI immédiate
         updateStatusUI(status);
 
-        // Optionnel: POST serveur
-        // fetch('/me/status', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({status}) });
+        // Persistance côté serveur
+        persistStatus(status);
 
+        // Fermeture du panel
         closePanel();
     });
 });
 
-// Sync classe mini-profil au chargement (si statut déjà rendu côté serveur)
+// ------- Sync initial (statut rendu côté serveur) -------
 (() => {
-    const initial =
-        (meStatusText && meStatusText.textContent || 'Online').toLowerCase().replace(/\s+/g, '');
-    if (['online', 'idle', 'dnd', 'invisible'].includes(initial)) {
-        updateStatusUI(initial);
-    }
+    if (!meStatusText && !ppStatusText) return;
 
-    const ppHeaderDot = document.getElementById('ppHeaderDot');
-    if (ppHeaderDot) {
-        ppHeaderDot.className = `dot ${info.cls}`;
-    }
+    const labelSource = (meStatusText && meStatusText.textContent) ||
+                        (ppStatusText && ppStatusText.textContent) ||
+                        'Online';
 
+    const initialStatus = normalizeStatusLabel(labelSource);
+    updateStatusUI(initialStatus);
 })();
