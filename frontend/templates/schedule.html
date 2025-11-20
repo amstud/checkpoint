@@ -1,207 +1,238 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="{{ (user.theme if user else 'dark') or 'dark' }}">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Schedule</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Schedule</title>
 
-  <!-- Thème & layout identiques à Home -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='style_home.css') }}">
-  <!-- Styles du panneau profil (Discord-like) -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='style_profile_panel.css') }}">
-  <!-- Styles spécifiques du calendrier -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='style_schedule.css') }}">
+    <!-- Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_home.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_profile_panel.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_schedule.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_transition.css') }}">
 
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style_transition.css') }}">
-  <script src="{{ url_for('static', filename='script_schedule.js') }}" defer></script>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='script_mini_calendar.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='script_schedule.js') }}" defer></script>
 </head>
+
 <body>
 
-  {# Resolve current status & dot class (fallback: online) #}
-  {% set _status = (user.status|lower) if (user is defined and user.status) else 'online' %}
-  {% set _dot = 'dot-online' if _status=='online' else ('dot-idle' if _status=='idle' else ('dot-dnd' if _status=='dnd' else 'dot-invisible')) %}
-  {% set _status_label = 'Do Not Disturb' if _status=='dnd' else _status.capitalize() %}
+{% set _status = (user.status|lower) if (user and user.status) else 'online' %}
+{% set _dot = 'dot-online' if _status=='online' else ('dot-idle' if _status=='idle' else ('dot-dnd' if _status=='dnd' else 'dot-invisible')) %}
+{% set _status_label = 'Do Not Disturb' if _status=='dnd' else _status.capitalize() %}
 
-  <div class="container">
-    <!-- ===== Sidebar (exactement comme Home) ===== -->
-    <aside class="sidebar">
-      <div class="logo">
-        <a class="home-logo" href="{{ url_for('home') }}" aria-label="Go to Home">
-          <img src="{{ url_for('static', filename='logo/logo_2bg.png') }}" alt="Checkpoint Logo">
-        </a>
-      </div>
+<div class="container">
 
-      <nav class="menu">
-        <ul>
-          <li>
-            <a href="{{ url_for('home') }}"><i class="fa-solid fa-house"></i><span>Home</span></a>
-          </li>
-          <li>
-            <a href="#"><i class="fa-solid fa-compass"></i><span>Navigate</span></a>
-          </li>
-          <li class="active">
-            <a href="{{ url_for('schedule') }}"><i class="fa-solid fa-calendar-days"></i><span>Schedule</span></a>
-          </li>
-           <li>
-            <a class="nav-item" href="{{ url_for('friends') }}">
-              <i class="fa-solid fa-message"></i><span>Messages</span>
-            </a>
-          </li>
-          <li>
-            <a href="#"><i class="fa-solid fa-football"></i><span>Activities</span></a>
-          </li>
-        </ul>
-      </nav>
+    <!-- ========================= SIDEBAR ========================= -->
+    <aside class="sidebar sidebar-planning">
 
-      <!-- Mini profil (markup identique à Home) -->
-      <button class="me-button status-{{ _status }}" id="openProfile" type="button" aria-haspopup="dialog" aria-controls="profilePanel">
-        <div class="me-avatar-wrap">
-          {% if user.profile_pic %}
-            <img class="me-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
-          {% else %}
-            <div class="me-avatar me-initials">{{ user.username[:1]|upper }}</div>
-          {% endif %}
-          <span class="me-dot" aria-hidden="true"></span>
-        </div>
-        <div class="me-id">
-          <strong>{{ user.username }}</strong>
-          <span class="me-status-text" id="meStatusText">{{ _status_label }}</span>
-        </div>
-        <span class="me-caret" aria-hidden="true">▾</span>
-      </button>
+        <!-- Zone scrollable -->
+        <div class="sidebar-scroll">
+
+            <!-- Logo -->
+            <div class="logo">
+                <a class="home-logo" href="{{ url_for('home') }}">
+                    <img src="{{ url_for('static', filename='logo/logo_2bg.png') }}" alt="Checkpoint Logo">
+                </a>
+            </div>
+
+            <!-- Mini Calendar -->
+            <div class="mini-calendar">
+
+                <div class="cal-header">
+                    <button class="prev-month">❮</button>
+                    <span class="cal-month">Month 2025</span>
+                    <button class="next-month">❯</button>
+                </div>
+
+                <div class="cal-grid">
+                    <div>L</div><div>M</div><div>M</div><div>J</div><div>V</div><div>S</div><div>D</div>
+                    <!-- Days added dynamically -->
+                </div>
+
+            </div> <!-- end mini calendar -->
+
+            <!-- Menu -->
+            <nav class="menu">
+                <ul>
+                    <li><a href="{{ url_for('home') }}"><i class="fa-solid fa-house"></i><span>Home</span></a></li>
+                    <li><a href="#"><i class="fa-solid fa-compass"></i><span>Navigate</span></a></li>
+                    <li class="active"><a href="{{ url_for('schedule') }}"><i class="fa-solid fa-calendar-days"></i><span>Schedule</span></a></li>
+                    <li><a href="#"><i class="fa-solid fa-message"></i><span>Messages</span></a></li>
+                    <li><a href="#"><i class="fa-solid fa-football"></i><span>Activities</span></a></li>
+                </ul>
+            </nav>
+
+        </div> <!-- END sidebar-scroll -->
+
+
+        <!-- ---------- FIXED Bottom Panel ---------- -->
+        <div class="sidebar-bottom">
+
+            <button class="me-button status-{{ _status }}" id="openProfile" type="button">
+
+                <div class="me-avatar-wrap">
+                    {% if user.profile_pic %}
+                    <img class="me-avatar" src="data:image/png;base64,{{ user.profile_pic }}">
+                    {% else %}
+                    <div class="me-avatar me-initials">{{ user.username[:1]|upper }}</div>
+                    {% endif %}
+                    <span class="me-dot"></span>
+                </div>
+
+                <div class="me-id">
+                    <strong>{{ user.username }}</strong>
+                    <span class="me-status-text">{{ _status_label }}</span>
+                </div>
+
+                <span class="me-caret">▾</span>
+            </button>
+
+        </div> <!-- END sidebar-bottom -->
+
     </aside>
 
-    <!-- ===== Main Content ===== -->
+    <!-- ========================= MAIN CONTENT ========================= -->
     <main class="content">
-      <header>
-        <h1>Schedule</h1>
-        <p>Manage your availability for each day of the week</p>
-      </header>
 
-      <div class="calendar-wrapper">
-        <div class="calendar-grid">
-          <!-- Monday -->
-          <div class="day-column">
-            <div class="day-header">Monday</div>
-            <div class="calendar-cell">2:00 PM - Available</div>
-            <div class="calendar-cell">8:00 PM - Available</div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-          </div>
+        <header>
+            <h1>Schedule</h1>
+            <p>Manage your availability for each day of the week</p>
+        </header>
 
-          <!-- Tuesday -->
-          <div class="day-column">
-            <div class="day-header">Tuesday</div>
-            <div class="calendar-cell unavailable">Unavailable</div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-          </div>
+        <div class="calendar-wrapper">
+            <div class="calendar-grid">
 
-          <!-- Wednesday -->
-          <div class="day-column">
-            <div class="day-header">Wednesday</div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-          </div>
+                <!-- Monday -->
+                <div class="day-column">
+                    <div class="day-header" data-weekday="1">Mon</div>
+                    <div class="calendar-cell">2:00 PM – Available</div>
+                    <div class="calendar-cell">8:00 PM – Available</div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                </div>
 
-          <!-- Thursday -->
-          <div class="day-column">
-            <div class="day-header">Thursday</div>
-            <div class="calendar-cell unavailable">Unavailable</div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-          </div>
+                <!-- Tuesday -->
+                <div class="day-column">
+                    <div class="day-header" data-weekday="2">Tue</div>
+                    <div class="calendar-cell unavailable">Unavailable</div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                </div>
 
-          <!-- Friday -->
-          <div class="day-column">
-            <div class="day-header">Friday</div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-          </div>
+                <!-- Wednesday -->
+                <div class="day-column">
+                    <div class="day-header" data-weekday="3">Wed</div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                </div>
 
-          <!-- Saturday -->
-          <div class="day-column">
-            <div class="day-header">Saturday</div>
-            <div class="calendar-cell unavailable">Unavailable</div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-          </div>
+                <!-- Thursday -->
+                <div class="day-column">
+                    <div class="day-header" data-weekday="4">Thu</div>
+                    <div class="calendar-cell unavailable">Unavailable</div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                </div>
 
-          <!-- Sunday -->
-          <div class="day-column">
-            <div class="day-header">Sunday</div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-            <div class="calendar-cell"></div>
-          </div>
+                <!-- Friday -->
+                <div class="day-column">
+                    <div class="day-header" data-weekday="5">Fri</div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                </div>
+
+                <!-- Saturday -->
+                <div class="day-column">
+                    <div class="day-header" data-weekday="6">Sat</div>
+                    <div class="calendar-cell unavailable">Unavailable</div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                </div>
+
+                <!-- Sunday -->
+                <div class="day-column">
+                    <div class="day-header" data-weekday="0">Sun</div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                    <div class="calendar-cell"></div>
+                </div>
+
+            </div>
         </div>
-      </div>
 
-      <button class="add-button"><i class="fa-solid fa-plus"></i> Add Slot</button>
+        <button class="add-button"><i class="fa-solid fa-plus"></i> Add Slot</button>
+
     </main>
-  </div>
 
-  <!-- Backdrop + Panel (comme Home) -->
-  <div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
+</div>
 
-  <div class="profilepanel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="pp-title" hidden>
+
+<!-- ========================= PROFILE PANEL ========================= -->
+<div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
+
+<div class="profilepanel" id="profilePanel" hidden>
+
     <div class="pp-header">
-      <div class="pp-user">
-        {% if user.profile_pic %}
-          <img class="pp-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
-        {% else %}
-          <div class="pp-avatar pp-initials">{{ user.username[:1]|upper }}</div>
-        {% endif %}
-        <div class="pp-id">
-          <strong id="pp-title">{{ user.username }}</strong>
-          <span class="pp-statusline">
-            <span class="dot {{ _dot }}" id="ppStatusDot"></span>
-            <span id="ppStatusText">{{ _status_label }}</span>
-          </span>
+        <div class="pp-user">
+            {% if user.profile_pic %}
+            <img class="pp-avatar" src="data:image/png;base64,{{ user.profile_pic }}">
+            {% else %}
+            <div class="pp-avatar pp-initials">{{ user.username[:1]|upper }}</div>
+            {% endif %}
+            <div class="pp-id">
+                <strong>{{ user.username }}</strong>
+                <span class="pp-statusline">
+                    <span class="dot {{ _dot }}"></span>
+                    <span>{{ _status_label }}</span>
+                </span>
+            </div>
         </div>
-      </div>
-      <button class="pp-close" id="ppClose" aria-label="Close">✕</button>
+
+        <button class="pp-close" id="ppClose">✕</button>
     </div>
 
     <div class="pp-section">
-      <div class="pp-label">Status</div>
-      <div class="pp-status-grid" role="group" aria-label="Choose a status">
-        <button class="pp-status" data-status="online"><span class="dot dot-online"></span> Online</button>
-        <button class="pp-status" data-status="idle"><span class="dot dot-idle"></span> Idle</button>
-        <button class="pp-status" data-status="dnd"><span class="dot dot-dnd"></span> Do Not Disturb</button>
-        <button class="pp-status" data-status="invisible"><span class="dot dot-invisible"></span> Invisible</button>
-      </div>
+        <div class="pp-label">Status</div>
+        <div class="pp-status-grid">
+            <button class="pp-status" data-status="online"><span class="dot dot-online"></span> Online</button>
+            <button class="pp-status" data-status="idle"><span class="dot dot-idle"></span> Idle</button>
+            <button class="pp-status" data-status="dnd"><span class="dot dot-dnd"></span> Do Not Disturb</button>
+            <button class="pp-status" data-status="invisible"><span class="dot dot-invisible"></span> Invisible</button>
+        </div>
     </div>
 
     <div class="pp-section">
-      <div class="pp-label">Profile</div>
-      <div class="pp-actions">
         <a class="pp-btn" href="{{ url_for('profile') }}"><i class="fa-regular fa-pen-to-square"></i> Edit Profile</a>
         <a class="pp-btn" href="{{ url_for('settings') }}"><i class="fa-solid fa-gear"></i> Settings</a>
-      </div>
     </div>
 
     <div class="pp-section">
-      <a class="pp-logout" href="{{ url_for('logout') }}">Log out</a>
+        <a class="pp-logout" href="{{ url_for('logout') }}">Log out</a>
     </div>
-  </div>
 
-  <script src="{{ url_for('static', filename='script_profile_panel.js') }}" defer></script>
+</div>
+
+<script src="{{ url_for('static', filename='script_profile_panel.js') }}" defer></script>
+
 </body>
 </html>

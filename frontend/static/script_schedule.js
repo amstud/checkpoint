@@ -1,208 +1,356 @@
 // ================================
-// Schedule – UI & Edit Logic
+// WEEK SELECTOR — MINI CALENDAR
+// ================================
+
+// Lundi de la semaine actuelle (stocké quand l'utilisateur clique)
+let currentWeekMonday = null;
+
+// Formatage des jours
+function updateWeekHeaders(mondayDate) {
+    const headers = document.querySelectorAll(".day-header");
+    if (!headers.length) return;
+
+    for (let i = 0; i < headers.length; i++) {
+        const d = new Date(mondayDate);
+        d.setDate(d.getDate() + i);
+
+        const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
+        const dayMonth = d.toLocaleDateString("en-US", {day: "numeric" });
+
+        headers[i].textContent = `${weekday} ${dayMonth}`;
+    }
+}
+
+function getMonday(d) {
+    const date = new Date(d);
+    const day = (date.getDay() + 6) % 7;
+    date.setDate(date.getDate() - day);
+    return date;
+}
+
+// ================================
+// INITIALISATION DOM — UN SEUL LISTENER
 // ================================
 window.addEventListener("DOMContentLoaded", () => {
-  const cells = document.querySelectorAll(".calendar-cell");
-  const editButton = document.querySelector(".add-button");
-  let editMode = false;
 
-  // --- Helpers ---
-  const isUnavailable = (txt) => {
-    const t = txt.trim().toLowerCase();
-    return t === "indisponible" || t === "unavailable";
-  };
-  const isAvailable = (txt) => {
-    const t = txt.trim().toLowerCase();
-    return t === "disponible" || t === "available";
-  };
+    // ==========================================
+    // MINI CALENDAR LOGIC
+    // ==========================================
+    const cal = document.querySelector(".mini-calendar");
+    if (cal) {
+        const monthLabel = cal.querySelector(".cal-month");
+        const grid = cal.querySelector(".cal-grid");
+        const prevBtn = cal.querySelector(".prev-month");
+        const nextBtn = cal.querySelector(".next-month");
 
-  // --- Initial coloring based on text (FR/EN) ---
-  cells.forEach((cell) => {
-    const text = cell.textContent.trim();
-    cell.classList.remove("available", "unavailable");
-    if (isUnavailable(text)) cell.classList.add("unavailable");
-    else if (isAvailable(text) || text.length) cell.classList.add("available");
-  });
+        let current = new Date();
 
-  // --- Edit button toggle ---
-  const setButtonInactive = () => {
-    editButton.classList.remove("active");
-    editButton.innerHTML = `<i class="fa-solid fa-plus"></i> Add Slot`;
-  };
-  const setButtonActive = () => {
-    editButton.classList.add("active");
-    editButton.textContent = "Finish editing";
-  };
-  setButtonInactive();
-
-  editButton.addEventListener("click", () => {
-    editMode = !editMode;
-    if (editMode) {
-      setButtonActive();
-    } else {
-      setButtonInactive();
-      document.querySelectorAll(".edit-popup").forEach((p) => p.remove());
-    }
-  });
-
-  // --- Open popup near a cell ---
-  function openEditPopup(cell) {
-    // Remove others
-    document.querySelectorAll(".edit-popup").forEach((p) => p.remove());
-
-    const popup = document.createElement("div");
-    popup.classList.add("edit-popup");
-    popup.innerHTML = `
-      <input type="text" class="edit-input" placeholder="Edit content..." value="${cell.textContent.trim()}" />
-      <div class="quick-options">
-        <button class="quick-btn available-btn">Available</button>
-        <button class="quick-btn unavailable-btn">Unavailable</button>
-      </div>
-      <div class="popup-actions">
-        <button class="save-btn" title="Save">✔</button>
-        <button class="delete-btn" title="Delete this slot">✖</button>
-      </div>
-    `;
-    document.body.appendChild(popup);
-    popup.classList.add("show");
-
-    // Position
-    const rect = cell.getBoundingClientRect();
-    const popupRect = { w: 230, h: 150 };
-    let left = rect.left + window.scrollX + rect.width / 2 - popupRect.w / 2;
-    let top = rect.top + window.scrollY - popupRect.h - 10;
-    if (top < window.scrollY) top = rect.bottom + window.scrollY + 10;
-    popup.style.left = `${left}px`;
-    popup.style.top = `${top}px`;
-
-    // Elements
-    const input = popup.querySelector(".edit-input");
-    const saveBtn = popup.querySelector(".save-btn");
-    const deleteBtn = popup.querySelector(".delete-btn");
-    const availableBtn = popup.querySelector(".available-btn");
-    const unavailableBtn = popup.querySelector(".unavailable-btn");
-
-    input.focus();
-
-    // Apply helper
-    function applyValue(value) {
-      const raw = value.trim();
-      const low = raw.toLowerCase();
-
-      cell.classList.remove("available", "unavailable");
-
-      if (low === "indisponible" || low === "unavailable") {
-        cell.textContent = "Unavailable";
-        cell.classList.add("unavailable");
-      } else if (low === "disponible" || low === "available" || low === "") {
-        cell.textContent = raw === "" ? "Available" : "Available";
-        cell.classList.add("available");
-      } else {
-        cell.textContent = raw;
-        cell.classList.add("available");
-      }
-      popup.remove();
-      saveSchedule();
-    }
-
-    // Save (✔)
-    saveBtn.addEventListener("click", () => {
-      const val = input.value;
-      if (val.trim() === "") {
-        // small feedback
-        input.style.borderColor = "#ff4444";
-        input.style.boxShadow = "0 0 8px #ff444480";
-        setTimeout(() => {
-          input.style.borderColor = "#ffcc00";
-          input.style.boxShadow = "0 0 6px #ffcc00a0";
-        }, 700);
-        return;
-      }
-      applyValue(val);
-    });
-
-    // Delete (✖) – clear cell and save
-    deleteBtn.addEventListener("click", () => {
-      cell.textContent = "";
-      cell.classList.remove("available", "unavailable");
-      popup.remove();
-      saveSchedule();
-    });
-
-    // Quick actions
-    availableBtn.addEventListener("click", () => applyValue("Available"));
-    unavailableBtn.addEventListener("click", () => applyValue("Unavailable"));
-
-    // Close on outside click
-    const outsideHandler = (e) => {
-      if (!popup.contains(e.target) && e.target !== cell) {
-        popup.remove();
-        document.removeEventListener("click", outsideHandler);
-      }
-    };
-    setTimeout(() => document.addEventListener("click", outsideHandler), 0);
-  }
-
-  // Click on cell → open popup in edit mode
-  cells.forEach((cell) => {
-    cell.addEventListener("click", (e) => {
-      if (!editMode) return;
-      e.stopPropagation();
-      openEditPopup(cell);
-    });
-  });
-
-  // --- Save to backend (Flask) ---
-  function saveSchedule() {
-    const data = [];
-    document.querySelectorAll(".calendar-cell").forEach((cell, index) => {
-      const txt = cell.textContent.trim();
-      data.push({
-        id: index,
-        content: txt,
-        state: cell.classList.contains("unavailable") ? "unavailable" : "available",
-      });
-    });
-
-    fetch("/api/planning", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: data }),
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Server returned " + res.status);
-        return res.json().catch(() => ({}));
-      })
-      .then(() => console.log("✅ Schedule saved"))
-      .catch(() => console.log("ℹ️ Save skipped (endpoint missing)."));
-  }
-
-  // --- Load from backend (Flask) ---
-  function loadSchedule() {
-    fetch("/api/planning")
-      .then((res) => {
-        if (!res.ok) throw new Error("No data");
-        return res.json();
-      })
-      .then((payload) => {
-        const items = payload.items || [];
-        const cells = document.querySelectorAll(".calendar-cell");
-        items.forEach((it, i) => {
-          const cell = cells[i];
-          if (!cell) return;
-          cell.textContent = it.content || "";
-          cell.classList.remove("available", "unavailable");
-          if ((it.state || "").toLowerCase() === "unavailable") {
-            cell.classList.add("unavailable");
-          } else if (cell.textContent.length) {
-            cell.classList.add("available");
-          }
+        const monthFormatter = new Intl.DateTimeFormat("en-US", {
+            month: "long",
+            year: "numeric",
         });
-      })
-      .catch(() => {
-        // silent if endpoint missing
-      });
-  }
 
-  loadSchedule();
+        function buildMonth(dateToShow) {
+            grid.querySelectorAll(".day").forEach(n => n.remove());
+
+            const y = dateToShow.getFullYear();
+            const m = dateToShow.getMonth();
+
+            monthLabel.textContent = monthFormatter.format(dateToShow);
+
+            const first = new Date(y, m, 1);
+            const last = new Date(y, m + 1, 0);
+
+            let offset = (first.getDay() + 6) % 7;
+
+            for (let i = 0; i < offset; i++) {
+                const empty = document.createElement("div");
+                empty.classList.add("day", "empty");
+                grid.appendChild(empty);
+            }
+
+            for (let d = 1; d <= last.getDate(); d++) {
+                const date = new Date(y, m, d);
+                const div = document.createElement("div");
+
+                div.classList.add("day");
+                div.textContent = d;
+
+                // 🔥 données nécessaires
+                div.dataset.day = d;
+                div.dataset.month = m;
+                div.dataset.year = y;
+                div.dataset.date = date.toISOString(); // 🔥 obligatoire
+
+
+                div.addEventListener("click", () => {
+                    selectWeek(date);
+                    highlightWeek(date);   // 🔥 appelle ton highlight ici
+                });
+
+                grid.appendChild(div);
+            }
+
+        }
+
+
+
+
+
+        function clearSelection() {
+            grid.querySelectorAll(".day.selected").forEach(d =>
+                d.classList.remove("selected")
+            );
+        }
+
+        function selectWeek(date) {
+            clearSelection();
+
+            const monday = getMonday(date);
+
+            currentWeekMonday = monday.toISOString();
+            updateWeekHeaders(monday);
+
+            highlightWeek(date); //
+            grid.querySelectorAll(".day").forEach(cell => {
+                if (!cell.dataset.date) return;
+
+                const cellDate = new Date(cell.dataset.date);
+                const diff = (cellDate - monday) / (1000 * 3600 * 24);
+
+                if (diff >= 0 && diff < 7) cell.classList.add("selected");
+            });
+
+            document.dispatchEvent(new CustomEvent("weekChange", {
+                detail: { monday: monday.toISOString() }
+            }));
+        }
+
+        prevBtn.addEventListener("click", () => {
+            current.setMonth(current.getMonth() - 1);
+            buildMonth(current);
+        });
+
+        nextBtn.addEventListener("click", () => {
+            current.setMonth(current.getMonth() + 1);
+            buildMonth(current);
+        });
+
+        buildMonth(current);
+        selectWeek(new Date())
+
+        // =========================
+        // HOVER : highlight toute la semaine
+        // =========================
+        grid.addEventListener("mouseover", (e) => {
+            const cell = e.target.closest(".day");
+            if (!cell || !cell.dataset.date) return;
+
+            highlightHoverWeek(new Date(cell.dataset.date));
+        });
+
+        grid.addEventListener("mouseout", () => {
+            document.querySelectorAll(".day.week-hover").forEach(d =>
+                d.classList.remove("week-hover")
+            );
+        });
+    }
+
+    // ==========================================
+    // PLANNING — EDIT MODE, POPUPS, SAVE, LOAD
+    // ==========================================
+    const cells = document.querySelectorAll(".calendar-cell");
+    const editButton = document.querySelector(".add-button");
+    let editMode = false;
+
+    const isUnavailable = txt => ["indisponible", "unavailable"].includes(txt.trim().toLowerCase());
+    const isAvailable = txt => ["disponible", "available"].includes(txt.trim().toLowerCase());
+
+    cells.forEach(cell => {
+        const t = cell.textContent.trim();
+        cell.classList.remove("available", "unavailable");
+
+        if (isUnavailable(t)) cell.classList.add("unavailable");
+        else if (isAvailable(t) || t.length) cell.classList.add("available");
+    });
+
+    function setButtonInactive() {
+        editButton.classList.remove("active");
+        editButton.innerHTML = `<i class="fa-solid fa-plus"></i> Add Slot`;
+    }
+    function setButtonActive() {
+        editButton.classList.add("active");
+        editButton.textContent = "Finish editing";
+    }
+    setButtonInactive();
+
+    editButton.addEventListener("click", () => {
+        editMode = !editMode;
+        if (editMode) setButtonActive();
+        else {
+            setButtonInactive();
+            document.querySelectorAll(".edit-popup").forEach(p => p.remove());
+        }
+    });
+
+    function openEditPopup(cell) {
+        document.querySelectorAll(".edit-popup").forEach(p => p.remove());
+
+        const popup = document.createElement("div");
+        popup.classList.add("edit-popup");
+        popup.innerHTML = `
+            <input class="edit-input" value="${cell.textContent.trim()}">
+            <div class="quick-options">
+                <button class="quick-btn available-btn">Available</button>
+                <button class="quick-btn unavailable-btn">Unavailable</button>
+            </div>
+            <div class="popup-actions">
+                <button class="save-btn">✔</button>
+                <button class="delete-btn">✖</button>
+            </div>
+        `;
+        document.body.appendChild(popup);
+
+        const r = cell.getBoundingClientRect();
+        popup.style.left = `${r.left + window.scrollX}px`;
+        popup.style.top = `${r.top + window.scrollY - 160}px`;
+
+        const input = popup.querySelector(".edit-input");
+
+        function apply(val) {
+            const raw = val.trim();
+            const low = raw.toLowerCase();
+
+            cell.classList.remove("available", "unavailable");
+
+            if (isUnavailable(raw)) {
+                cell.textContent = "Unavailable";
+                cell.classList.add("unavailable");
+            } else if (isAvailable(raw) || raw === "") {
+                cell.textContent = "Available";
+                cell.classList.add("available");
+            } else {
+                cell.textContent = raw;
+                cell.classList.add("available");
+            }
+            popup.remove();
+            saveSchedule();
+        }
+
+        popup.querySelector(".save-btn").onclick = () => apply(input.value);
+        popup.querySelector(".delete-btn").onclick = () => {
+            cell.textContent = "";
+            cell.classList.remove("available", "unavailable");
+            popup.remove();
+            saveSchedule();
+        };
+        popup.querySelector(".available-btn").onclick = () => apply("Available");
+        popup.querySelector(".unavailable-btn").onclick = () => apply("Unavailable");
+    }
+
+    cells.forEach(cell => {
+        cell.addEventListener("click", e => {
+            if (!editMode) return;
+            e.stopPropagation();
+            openEditPopup(cell);
+        });
+    });
+
+    function saveSchedule() {
+        const data = [];
+        document.querySelectorAll(".calendar-cell").forEach((cell, index) => {
+            data.push({
+                id: index,
+                content: cell.textContent.trim(),
+                state: cell.classList.contains("unavailable") ? "unavailable" : "available",
+                week: currentWeekMonday
+            });
+        });
+
+        fetch("/api/planning", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items: data })
+        });
+    }
+
+    function loadSchedule() {
+        fetch("/api/planning")
+            .then(r => r.json())
+            .then(payload => {
+                const items = payload.items || [];
+                const cells = document.querySelectorAll(".calendar-cell");
+
+                items.forEach((it, i) => {
+                    if (!cells[i]) return;
+                    const cell = cells[i];
+
+                    cell.textContent = it.content || "";
+                    cell.classList.remove("available", "unavailable");
+
+                    if (it.state === "unavailable") cell.classList.add("unavailable");
+                    else if (cell.textContent.length) cell.classList.add("available");
+                });
+            });
+    }
+
+    loadSchedule();
 });
+function highlightWeek(selectedDate) {
+    const days = document.querySelectorAll('.mini-calendar .day');
+
+    days.forEach(d => d.classList.remove('week-highlight', 'week-selected'));
+
+    if (!selectedDate) return;
+
+    const sel = new Date(selectedDate);
+    const weekday = sel.getDay(); // 0=Sun, 1=Mon...
+
+    // On se base sur Lundi comme début
+    const monday = new Date(sel);
+    monday.setDate(sel.getDate() - ((weekday + 6) % 7));
+
+    for (let i = 0; i < 7; i++) {
+        const day = new Date(monday);
+        day.setDate(monday.getDate() + i);
+
+        const match = [...days].find(d =>
+            Number(d.textContent) === day.getDate() &&
+            d.dataset.month == day.getMonth() &&
+            d.dataset.year == day.getFullYear()
+        );
+
+        if (match) {
+            match.classList.add("week-highlight");
+
+            // jour sélectionné = plus visible
+            if (day.toDateString() === sel.toDateString()) {
+                match.classList.add("week-selected");
+            }
+        }
+    }
+}
+
+function highlightHoverWeek(date) {
+    document.querySelectorAll(".day.week-hover").forEach(d =>
+        d.classList.remove("week-hover")
+    );
+
+    const monday = getMonday(date);
+
+    const days = document.querySelectorAll(".mini-calendar .day");
+    for (let i = 0; i < 7; i++) {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+
+        const match = [...days].find(x =>
+            Number(x.textContent) === d.getDate() &&
+            x.dataset.month == d.getMonth() &&
+            x.dataset.year == d.getFullYear()
+        );
+
+        if (match) match.classList.add("week-hover");
+    }
+}
+
+
