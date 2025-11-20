@@ -1,11 +1,13 @@
 from flask import Flask, render_template, request, redirect, session, g, flash, url_for
 import sqlite3
 import os
+from flask_mail import Mail, Message
 from werkzeug.security import generate_password_hash, check_password_hash
 import base64
 from authlib.integrations.flask_client import OAuth
 import json
-
+import secrets
+import datetime
 
 # --- Dirs ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # .../backend
@@ -75,6 +77,17 @@ def init_db():
             status TEXT NOT NULL DEFAULT 'pending',  -- pending / accepted / declined
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(from_user, to_user)
+        )
+        """
+    )
+    # Password reset tokens
+    c.execute(
+        """
+        CREATE TABLE IF NOT EXISTS password_resets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL,
+            token TEXT NOT NULL,
+            expires_at TEXT NOT NULL
         )
         """
     )
@@ -242,6 +255,18 @@ def register():
     return redirect("/")
 
 
+
+# Config SMTP (exemple avec Gmail)
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'  
+app.config['MAIL_PORT'] = 587  
+app.config['MAIL_USE_TLS'] = True  
+app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME')  # ton email ici
+app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD')  # ton mot de passe/app password ici
+app.config['MAIL_DEFAULT_SENDER'] = os.environ.get('MAIL_USERNAME')
+
+mail = Mail(app)
+
+
 @app.route("/login", methods=["POST"])
 def login():
     username = request.form.get("username", "").strip()
@@ -260,6 +285,98 @@ def login():
         session["username"] = username
         return redirect("/home")
     return "Incorrect username or password", 401
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+
+        conn = get_conn()
+        c = conn.cursor()
+
+        # Check if email exists
+        c.execute("SELECT username FROM users WHERE email = ?", (email,))
+        row = c.fetchone()
+
+        if not row:
+            conn.close()
+            return render_template("forgot.html", error="Aucun compte ne correspond à cet email.")
+
+        token = secrets.token_hex(32)
+        expires = (datetime.datetime.utcnow() + datetime.timedelta(minutes=15)).isoformat()
+
+        c.execute(
+            "INSERT INTO password_resets (email, token, expires_at) VALUES (?, ?, ?)",
+            (email, token, expires),
+        )
+        conn.commit()
+        conn.close()
+
+        reset_link = f"http://localhost:5000/reset_password/{token}"
+
+        # Envoi email réel
+        msg = Message(
+        subject="Réinitialisation de votre mot de passe",
+        recipients=[email],
+        body=f"Bonjour,\n\nPour réinitialiser votre mot de passe, cliquez sur ce lien : {reset_link}\n\nCe lien expire dans 15 minutes.\n\nCordialement,\nL'équipe Checkpoint"
+        )
+
+        try:
+            mail.send(msg)
+        except Exception as e:
+            print("Erreur envoi email :", e)
+        
+        # For development (no e-mail server needed)
+        print("=== LIEN DE RÉINITIALISATION ===")
+        print(reset_link)
+
+        return render_template(
+            "forgot.html",
+            success="Si un compte existe avec cet email, un lien a été envoyé."
+        )
+
+    return render_template("forgot.html")
+
+@app.route("/reset_password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    conn = get_conn()
+    c = conn.cursor()
+
+    c.execute(
+        "SELECT email, expires_at FROM password_resets WHERE token = ?",
+        (token,),
+    )
+    row = c.fetchone()
+
+    if not row:
+        conn.close()
+        return "Lien invalide", 400
+
+    email, expires_at = row
+    if datetime.datetime.fromisoformat(expires_at) < datetime.datetime.utcnow():
+        conn.close()
+        return "Lien expiré", 400
+
+    if request.method == "POST":
+        new_pass = request.form.get("password", "")
+        hashed = generate_password_hash(new_pass)
+
+        # Update user password
+        c.execute(
+            "UPDATE users SET password = ? WHERE email = ?",
+            (hashed, email),
+        )
+
+        # Delete the used token
+        c.execute("DELETE FROM password_resets WHERE token = ?", (token,))
+
+        conn.commit()
+        conn.close()
+        return redirect("/")
+
+    conn.close()
+    return render_template("reset_password.html", token=token)
+
 
 
 @app.route("/home")

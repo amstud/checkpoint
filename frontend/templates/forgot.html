@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Mot de passe oublié</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style_forgot_reset.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1 class="title">Réinitialiser le mot de passe</h1>
+
+        {% if error %}
+            <p class="error-message">{{ error }}</p>
+        {% endif %}
+
+        {% if success %}
+            <p class="success-message">{{ success }}</p>
+            <p>Vérifiez la console du serveur pour le lien.</p>
+        {% endif %}
+
+        <form method="POST">
+            <div class="input-box">
+                <input type="email" name="email" placeholder="Votre email" required>
+            </div>
+            <button type="submit" class="btn">Envoyer le lien</button>
+        </form>
+
+        <a href="/" class="forgot-link">Retour</a>
+    </div>
+</body>
+</html>
