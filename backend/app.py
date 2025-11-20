@@ -82,7 +82,6 @@ def init_db():
     conn.commit()
     conn.close()
 
-
 def add_columns_if_missing():
     conn = get_conn()
     c = conn.cursor()

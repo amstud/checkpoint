@@ -31,9 +31,9 @@
         <button type="submit" class="btn">Login</button>
         <p>Or login with social platforms</p>
         <div class="social-icons">
-          <a href="#"><i class="fa-brands fa-google"></i></a>
+          <a href="{{ url_for('auth_google') }}"><i class="fa-brands fa-google"></i></a>
           <a href="#"><i class="fa-brands fa-instagram"></i></a>
-          <a href="#"><i class="fa-brands fa-facebook"></i></a>
+          <a href="{{ url_for('auth_facebook') }}"><i class="fa-brands fa-facebook"></i></a>
           <a href="#"><i class="fa-brands fa-playstation"></i></a>
           <a href="#"><i class="fa-brands fa-xbox"></i></a>
         </div>
