@@ -300,7 +300,7 @@ def forgot_password():
 
         if not row:
             conn.close()
-            return render_template("forgot.html", error="Aucun compte ne correspond à cet email.")
+            return render_template("forgot.html", error="No account found with this email")
 
         token = secrets.token_hex(32)
         expires = (datetime.datetime.utcnow() + datetime.timedelta(minutes=15)).isoformat()
@@ -332,7 +332,7 @@ def forgot_password():
 
         return render_template(
             "forgot.html",
-            success="Si un compte existe avec cet email, un lien a été envoyé."
+            success="If an account with this email exists, the email was sent."
         )
 
     return render_template("forgot.html")
