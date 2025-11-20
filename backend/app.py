@@ -1,8 +1,11 @@
-from flask import Flask, render_template, request, redirect, session, g, flash
+from flask import Flask, render_template, request, redirect, session, g, flash, url_for
 import sqlite3
 import os
 from werkzeug.security import generate_password_hash, check_password_hash
 import base64
+from authlib.integrations.flask_client import OAuth
+import json
+
 
 # --- Dirs ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # .../backend
@@ -208,6 +211,27 @@ def register():
     if c.fetchone():
         conn.close()
         return "Username is already taken", 400
+    
+    MAX_LEN = 20
+
+    import re
+    pwd = password
+    
+    if " " in pwd:
+        return "Password must not contain spaces.", 400
+
+    if len(pwd) > MAX_LEN:
+        return f"Password must not exceed {MAX_LEN} characters.", 400
+
+    # Existing rules: minimum length, one special char, one digit
+    if len(pwd) < 8:
+        return "Password must be at least 8 characters long.", 400
+
+    if not re.search(r"[0-9]", pwd):
+        return "Password must contain at least one digit.", 400
+
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
+        return "Password must contain at least one special character.", 400
 
     hashed_password = generate_password_hash(password)
     c.execute(
@@ -381,6 +405,27 @@ def update_profile():
     # Basic checks
     if not username or not email:
         return "Username and email are required", 400
+
+    MAX_LEN = 32
+
+    import re
+    pwd = password
+    
+    if " " in pwd:
+        return "Password must not contain spaces.", 400
+
+    if len(pwd) > MAX_LEN:
+        return f"Password must not exceed {MAX_LEN} characters.", 400
+
+    # Existing rules: minimum length, one special char, one digit
+    if len(pwd) < 8:
+        return "Password must be at least 8 characters long.", 400
+
+    if not re.search(r"[0-9]", pwd):
+        return "Password must contain at least one digit.", 400
+
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
+        return "Password must contain at least one special character.", 400
 
     conn = get_conn()
     c = conn.cursor()
@@ -712,8 +757,112 @@ def set_status():
     session["status"] = new_status
     return {"ok": True, "status": new_status}
 
+
+oauth = OAuth(app)
+
+# Google
+oauth.register(
+    name='google',
+    client_id=os.environ.get("GOOGLE_CLIENT_ID"),
+    client_secret=os.environ.get("GOOGLE_CLIENT_SECRET"),
+    access_token_url='https://oauth2.googleapis.com/token',
+    access_token_params=None,
+    authorize_url='https://accounts.google.com/o/oauth2/v2/auth',
+    authorize_params=None,
+    api_base_url='https://openidconnect.googleapis.com/v1/',
+    client_kwargs={'scope': 'openid email profile'},
+)
+
+# Facebook
+oauth.register(
+    name='facebook',
+    client_id=os.environ.get("FACEBOOK_CLIENT_ID"),
+    client_secret=os.environ.get("FACEBOOK_CLIENT_SECRET"),
+    access_token_url='https://graph.facebook.com/v10.0/oauth/access_token',
+    authorize_url='https://www.facebook.com/v10.0/dialog/oauth',
+    api_base_url='https://graph.facebook.com/',
+    client_kwargs={'scope': 'email'},
+)
+
+# --- OAuth: start auth redirects ---
+@app.route("/auth/google")
+def auth_google():
+    redirect_uri = url_for("auth_google_callback", _external=True)
+    return oauth.google.authorize_redirect(redirect_uri)
+
+@app.route("/auth/google/callback")
+def auth_google_callback():
+    token = oauth.google.authorize_access_token()
+    # userinfo via OpenID Connect endpoint
+    userinfo = oauth.google.get('userinfo').json()
+    # userinfo contient typiquement: sub, name, email, picture
+    username = (userinfo.get("email") or "").split("@")[0]
+    email = userinfo.get("email")
+    profile_pic = userinfo.get("picture")
+
+    # Insert or update user in DB
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("SELECT id FROM users WHERE username = ? OR email = ?", (username, email))
+    row = c.fetchone()
+    if not row:
+        # create user (no local password; OAuth users can set one in settings)
+        c.execute(
+            "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
+            (username, email, profile_pic),
+        )
+        conn.commit()
+    conn.close()
+
+    session["username"] = username
+    return redirect("/home")
+
+
+@app.route("/auth/facebook")
+def auth_facebook():
+    redirect_uri = url_for("auth_facebook_callback", _external=True)
+    return oauth.facebook.authorize_redirect(redirect_uri)
+
+
+@app.route("/auth/facebook/callback")
+def auth_facebook_callback():
+    token = oauth.facebook.authorize_access_token()
+    # get user info — request email and picture
+    resp = oauth.facebook.get(
+        "me?fields=id,name,email,picture.type(large)"
+    )
+    userinfo = resp.json()
+    # facebook returns name, id, email (maybe absent), picture -> data -> url
+    email = userinfo.get("email")
+    name = userinfo.get("name", "")
+    # create a username from name or id
+    username = (email or name or userinfo.get("id")).split("@")[0].replace(" ", "_")
+    profile_pic = None
+    pic = userinfo.get("picture")
+    if pic and isinstance(pic, dict):
+        data = pic.get("data")
+        if data:
+            profile_pic = data.get("url")
+
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("SELECT id FROM users WHERE username = ? OR email = ?", (username, email))
+    row = c.fetchone()
+    if not row:
+        c.execute(
+            "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
+            (username, email, profile_pic),
+        )
+        conn.commit()
+    conn.close()
+
+    session["username"] = username
+    return redirect("/home")
+
+
 # -----------
 # Run local
 # -----------
 if __name__ == "__main__":
     app.run(debug=True)
+
