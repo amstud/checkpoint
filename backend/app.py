@@ -47,7 +47,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,
-            email TEXT,
+            email TEXT UNIQUE NOT NULL,
             password TEXT,
             profile_pic TEXT,
             bio TEXT,
@@ -235,6 +235,15 @@ def register():
         conn.close()
         return "Username is already taken", 400
     
+    c.execute("SELECT 1 FROM users WHERE email = ?", (email,))
+    if c.fetchone():
+        conn.close()
+        return "Email is already used by another account", 400
+
+    MAX_USERNAME_LEN = 20
+    if len(username) > MAX_USERNAME_LEN:
+        return f"Username must not exceed {MAX_USERNAME_LEN} characters.", 400
+
     MAX_LEN = 20
 
     import re
@@ -520,6 +529,18 @@ def update_profile():
     # Vérifs de base
     if not username or not email:
         return "Username and email are required", 400
+
+    c.execute(
+        "SELECT id FROM users WHERE email = ? AND username != ?",
+        (email, session["username"]),
+    )
+    if c.fetchone():
+        conn.close()
+        return "Email is already used by another account", 400
+
+    MAX_USERNAME_LEN = 20
+    if len(username) > MAX_USERNAME_LEN:
+        return f"Username must not exceed {MAX_USERNAME_LEN} characters.", 400
 
     # --- Vérification du mot de passe UNIQUEMENT si l'utilisateur veut le changer ---
     hashed_password = None
