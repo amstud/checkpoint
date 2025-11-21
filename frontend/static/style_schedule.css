@@ -716,3 +716,25 @@ html[data-theme="light"] .content::-webkit-scrollbar-thumb:hover {
     border: 1px solid rgba(255, 212, 0, 0.4) !important;
     color: #fff !important;
 }
+
+
+.input-error {
+    border: 2px solid #ff4d4d !important;
+    box-shadow: 0 0 8px rgba(255, 0, 0, 0.6);
+    animation: shake 0.25s ease;
+}
+
+@keyframes shake {
+    0% { transform: translateX(0); }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+    100% { transform: translateX(0); }
+}
+
+.error-msg {
+    color: #ff4d4d;
+    margin-top: 8px;
+    font-size: 0.85rem;
+}

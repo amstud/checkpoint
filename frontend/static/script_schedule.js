@@ -199,16 +199,22 @@ window.addEventListener("DOMContentLoaded", () => {
         const popup = document.createElement("div");
         popup.classList.add("edit-popup");
         popup.innerHTML = `
-            <input class="edit-input" value="${cell.textContent.trim()}">
-            <div class="quick-options">
-                <button class="quick-btn available-btn">Available</button>
-                <button class="quick-btn unavailable-btn">Unavailable</button>
-            </div>
-            <div class="popup-actions">
-                <button class="save-btn">✔</button>
-                <button class="delete-btn">✖</button>
-            </div>
-        `;
+        <input class="edit-input" value="${cell.textContent.trim()}">
+
+        <div class="quick-options">
+            <button class="quick-btn available-btn">Available</button>
+            <button class="quick-btn unavailable-btn">Unavailable</button>
+        </div>
+
+        <div class="popup-actions">
+            <button class="save-btn">✔</button>
+            <button class="delete-btn">✖</button>
+        </div>
+
+        <div class="error-msg" style="display:none; color:#ff5555; margin-top:6px; font-size:13px;">
+            Invalid text (letters, numbers, accents only, max 30 chars)
+        </div>
+    `;
         document.body.appendChild(popup);
 
         const r = cell.getBoundingClientRect();
@@ -216,27 +222,75 @@ window.addEventListener("DOMContentLoaded", () => {
         popup.style.top = `${r.top + window.scrollY - 160}px`;
 
         const input = popup.querySelector(".edit-input");
+        const errorBox = popup.querySelector(".error-msg");
+
+        const validFreeInput = /^[a-zA-Z0-9À-ÿ\s\-']{1,30}$/;
 
         function apply(val) {
-            const raw = val.trim();
-            const low = raw.toLowerCase();
+            const raw = val.trim().toLowerCase();
 
+            // ---------------------------------------
+            // 1) CHAMP VIDE → erreur + popup reste ouvert
+            // ---------------------------------------
+            if (raw === "") {
+                showError("This field cannot be empty.");
+                return;
+            }
+
+            // ---------------------------------------
+            // 2) REGEX → texte libre invalide
+            // ---------------------------------------
+            if (
+                !isAvailable(raw) &&
+                !isUnavailable(raw) &&
+                !validFreeInput.test(raw)
+            ) {
+                showError("Invalid text (letters, numbers, accents only, max 30 chars)");
+                return;
+            }
+
+            // ---------------------------------------
+            // 3) Tout est OK → on applique
+            // ---------------------------------------
+            clearError();
             cell.classList.remove("available", "unavailable");
 
             if (isUnavailable(raw)) {
                 cell.textContent = "Unavailable";
                 cell.classList.add("unavailable");
-            } else if (isAvailable(raw) || raw === "") {
+            } else if (isAvailable(raw)) {
                 cell.textContent = "Available";
                 cell.classList.add("available");
             } else {
-                cell.textContent = raw;
+                cell.textContent = val.trim();
                 cell.classList.add("available");
             }
+
             popup.remove();
             saveSchedule();
         }
 
+        // ---------------------------------------
+        // Fonction pour afficher l'erreur + animation
+        // ---------------------------------------
+        function showError(msg) {
+            errorBox.style.display = "block";
+            errorBox.textContent = msg;
+
+            input.classList.add("input-error");
+
+            // relance l’animation
+            input.style.animation = "none";
+            void input.offsetWidth;
+            input.style.animation = "shake 0.25s ease";
+        }
+
+        function clearError() {
+            errorBox.style.display = "none";
+            input.classList.remove("input-error");
+        }
+
+        // BOUTONS
         popup.querySelector(".save-btn").onclick = () => apply(input.value);
         popup.querySelector(".delete-btn").onclick = () => {
             cell.textContent = "";
@@ -244,9 +298,11 @@ window.addEventListener("DOMContentLoaded", () => {
             popup.remove();
             saveSchedule();
         };
+
         popup.querySelector(".available-btn").onclick = () => apply("Available");
         popup.querySelector(".unavailable-btn").onclick = () => apply("Unavailable");
     }
+
 
     cells.forEach(cell => {
         cell.addEventListener("click", e => {
