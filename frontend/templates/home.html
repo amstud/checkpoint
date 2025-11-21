@@ -13,7 +13,6 @@
 
 <body>
 
-  {# ------- Resolve current status & label (fallback: online) ------- #}
   {% set _status = (user.status|lower) if (user is defined and user.status) else 'online' %}
   {% set _status_label = 'Do Not Disturb' if _status=='dnd' else _status.capitalize() %}
 
@@ -48,31 +47,35 @@
         </ul>
       </nav>
 
+      <!-- ========================================= -->
+      <!--      MINI PROFILE BUTTON (CORRECTED)      -->
+      <!-- ========================================= -->
+      <button class="me-button status-{{ _status }}" id="openProfile" type="button"
+              aria-haspopup="dialog" aria-controls="profilePanel">
 
-      <!-- User button (opens panel) -->
-      <button class="me-button status-{{ _status }}" id="openProfile" type="button" aria-haspopup="dialog"
-        aria-controls="profilePanel">
+        <!-- Avatar -->
         <div class="me-avatar-wrap">
-          {% if user.profile_pic %}
-          <img class="me-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
+          {% if avatar_url %}
+            <img class="me-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
           {% else %}
-          <div class="me-avatar me-initials">{{ user.username[:1]|upper }}</div>
+            <div class="me-avatar me-initials">{{ user.username[:1] | upper }}</div>
           {% endif %}
-          <span class="me-dot" aria-hidden="true"></span>
+          <span class="me-dot"></span>
         </div>
 
+        <!-- Username + Status -->
         <div class="me-id">
           <strong>{{ user.username }}</strong>
           <span class="me-status-text" id="meStatusText">{{ _status_label }}</span>
         </div>
 
-        <span class="me-caret" aria-hidden="true">▾</span>
+        <!-- Caret -->
+        <span class="me-caret">▾</span>
       </button>
+
     </aside>
 
     <main class="content">
-
-
       <header>
         <h1>Welcome Back, {{ user.username }}</h1>
         <p>Upcoming Events</p>
@@ -106,17 +109,20 @@
     </main>
   </div>
 
-  <!-- Panel (no blur backdrop; animation kept) -->
+  <!-- Backdrop -->
   <div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
 
+  <!-- ========================================= -->
+  <!--            PROFILE PANEL (BIG)            -->
+  <!-- ========================================= -->
   <div class="profilepanel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="pp-title" hidden>
     <div class="pp-header">
       <div class="pp-user">
         <div class="pp-avatar-wrap">
-          {% if user.profile_pic %}
-          <img class="pp-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
+          {% if avatar_url %}
+          <img class="pp-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
           {% else %}
-          <div class="pp-avatar pp-initials">{{ user.username[:1]|upper }}</div>
+          <div class="pp-avatar pp-initials">{{ user.username[:1] | upper }}</div>
           {% endif %}
           <span id="ppAvatarDot" class="pp-avatar-dot {{ _dot }}"></span>
         </div>
@@ -129,8 +135,6 @@
 
       <button class="pp-close" id="ppClose" aria-label="Close">✕</button>
     </div>
-
-
 
     <div class="pp-section">
       <div class="pp-label">Status</div>
@@ -146,12 +150,10 @@
       <div class="pp-label">Profile</div>
       <div class="pp-actions">
         <a class="pp-btn" href="/profile">
-          <i class="fa-solid fa-pen-to-square"></i>
-          Edit Profile
+          <i class="fa-solid fa-pen-to-square"></i> Edit Profile
         </a>
         <a class="pp-btn" href="/settings">
-          <i class="fa-solid fa-gear"></i>
-          Settings
+          <i class="fa-solid fa-gear"></i> Settings
         </a>
       </div>
     </div>

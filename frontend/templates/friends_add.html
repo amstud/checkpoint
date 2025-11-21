@@ -49,14 +49,14 @@
                 </ul>
             </nav>
 
-            <!-- User button -->
+            <!-- User button (utilise avatar_url comme sur home/friends) -->
             <button class="me-button status-{{ _status }}" id="openProfile" type="button" aria-haspopup="dialog"
-                    aria-controls="profilePanel">
+                aria-controls="profilePanel">
                 <div class="me-avatar-wrap">
-                    {% if user.profile_pic %}
-                    <img class="me-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
+                    {% if avatar_url %}
+                    <img class="me-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
                     {% else %}
-                    <div class="me-avatar me-initials">{{ user.username[:1]|upper }}</div>
+                    <div class="me-avatar me-initials">{{ user.username[:1] | upper }}</div>
                     {% endif %}
                     <span class="me-dot" aria-hidden="true"></span>
                 </div>
@@ -80,24 +80,29 @@
                 {# f = { username, status, profile_pic } #}
                 {% set f_status = (f.status or 'invisible')|lower %}
                 {% set dot_class =
-                    'dot-online' if f_status=='online' else
-                    'dot-idle' if f_status=='idle' else
-                    'dot-dnd' if f_status=='dnd' else
-                    'dot-invisible'
+                'dot-online' if f_status=='online' else
+                'dot-idle' if f_status=='idle' else
+                'dot-dnd' if f_status=='dnd' else
+                'dot-invisible'
                 %}
                 {% set status_label =
-                    'Online' if f_status=='online' else
-                    'Idle' if f_status=='idle' else
-                    'Do Not Disturb' if f_status=='dnd' else
-                    'Invisible'
+                'Online' if f_status=='online' else
+                'Idle' if f_status=='idle' else
+                'Do Not Disturb' if f_status=='dnd' else
+                'Invisible'
                 %}
                 <li class="dm-item">
                     <div class="dm-avatar-wrap">
                         {% if f.profile_pic %}
+                        {% if f.profile_pic[:4] == 'http' %}
+                        <img class="dm-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                        {% else %}
                         <img class="dm-avatar" src="data:image/png;base64,{{ f.profile_pic }}" alt="{{ f.username }}">
+                        {% endif %}
                         {% else %}
                         <div class="dm-avatar">{{ f.username[:1]|upper }}</div>
                         {% endif %}
+
                         <span class="dm-status-dot {{ dot_class }}"></span>
                     </div>
                     <div class="dm-meta">
@@ -138,13 +143,7 @@
                 </p>
 
                 <form action="/add_friend" method="POST" class="friends-add-card sleek">
-                    <input
-                        type="text"
-                        name="friend"
-                        class="friends-add-input sleek"
-                        placeholder="Username"
-                        required
-                    >
+                    <input type="text" name="friend" class="friends-add-input sleek" placeholder="Username" required>
                     <button type="submit" class="friends-add-btn sleek-btn">
                         Add Friend
                     </button>
@@ -167,15 +166,15 @@
         </main>
     </div>
 
-    <!-- Profile panel -->
+    <!-- Profile panel (utilise aussi avatar_url) -->
     <div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
 
     <div class="profilepanel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="pp-title" hidden>
         <div class="pp-header">
             <div class="pp-user">
                 <div class="pp-avatar-wrap">
-                    {% if user.profile_pic %}
-                    <img class="pp-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
+                    {% if avatar_url %}
+                    <img class="pp-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
                     {% else %}
                     <div class="pp-avatar pp-initials">{{ user.username[:1]|upper }}</div>
                     {% endif %}

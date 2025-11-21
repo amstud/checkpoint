@@ -21,9 +21,9 @@
 
 <body>
 
-{% set _status = (user.status|lower) if (user and user.status) else 'online' %}
-{% set _dot = 'dot-online' if _status=='online' else ('dot-idle' if _status=='idle' else ('dot-dnd' if _status=='dnd' else 'dot-invisible')) %}
-{% set _status_label = 'Do Not Disturb' if _status=='dnd' else _status.capitalize() %}
+{# Valeurs déjà injectées par app.context_processor, avec fallback #}
+{% set _status = _status or 'online' %}
+{% set _status_label = _status_label or 'Online' %}
 
 <div class="container">
 
@@ -73,23 +73,24 @@
         <!-- ---------- FIXED Bottom Panel ---------- -->
         <div class="sidebar-bottom">
 
-            <button class="me-button status-{{ _status }}" id="openProfile" type="button">
+            <button class="me-button status-{{ _status }}" id="openProfile" type="button"
+                    aria-haspopup="dialog" aria-controls="profilePanel">
 
                 <div class="me-avatar-wrap">
-                    {% if user.profile_pic %}
-                    <img class="me-avatar" src="data:image/png;base64,{{ user.profile_pic }}">
+                    {% if avatar_url %}
+                    <img class="me-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
                     {% else %}
                     <div class="me-avatar me-initials">{{ user.username[:1]|upper }}</div>
                     {% endif %}
-                    <span class="me-dot"></span>
+                    <span class="me-dot" aria-hidden="true"></span>
                 </div>
 
                 <div class="me-id">
                     <strong>{{ user.username }}</strong>
-                    <span class="me-status-text">{{ _status_label }}</span>
+                    <span class="me-status-text" id="meStatusText">{{ _status_label }}</span>
                 </div>
 
-                <span class="me-caret">▾</span>
+                <span class="me-caret" aria-hidden="true">▾</span>
             </button>
 
         </div> <!-- END sidebar-bottom -->
@@ -190,30 +191,31 @@
 <!-- ========================= PROFILE PANEL ========================= -->
 <div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
 
-<div class="profilepanel" id="profilePanel" hidden>
+<div class="profilepanel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="pp-title" hidden>
 
     <div class="pp-header">
         <div class="pp-user">
-            {% if user.profile_pic %}
-            <img class="pp-avatar" src="data:image/png;base64,{{ user.profile_pic }}">
-            {% else %}
-            <div class="pp-avatar pp-initials">{{ user.username[:1]|upper }}</div>
-            {% endif %}
+            <div class="pp-avatar-wrap">
+                {% if avatar_url %}
+                <img class="pp-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
+                {% else %}
+                <div class="pp-avatar pp-initials">{{ user.username[:1]|upper }}</div>
+                {% endif %}
+                <span id="ppAvatarDot" class="pp-avatar-dot {{ _dot }}"></span>
+            </div>
+
             <div class="pp-id">
-                <strong>{{ user.username }}</strong>
-                <span class="pp-statusline">
-                    <span class="dot {{ _dot }}"></span>
-                    <span>{{ _status_label }}</span>
-                </span>
+                <strong id="pp-title">{{ user.username }}</strong>
+                <span class="pp-statusline" id="ppStatusText">{{ _status_label }}</span>
             </div>
         </div>
 
-        <button class="pp-close" id="ppClose">✕</button>
+        <button class="pp-close" id="ppClose" aria-label="Close">✕</button>
     </div>
 
     <div class="pp-section">
         <div class="pp-label">Status</div>
-        <div class="pp-status-grid">
+        <div class="pp-status-grid" role="group" aria-label="Choose a status">
             <button class="pp-status" data-status="online"><span class="dot dot-online"></span> Online</button>
             <button class="pp-status" data-status="idle"><span class="dot dot-idle"></span> Idle</button>
             <button class="pp-status" data-status="dnd"><span class="dot dot-dnd"></span> Do Not Disturb</button>
@@ -222,8 +224,17 @@
     </div>
 
     <div class="pp-section">
-        <a class="pp-btn" href="{{ url_for('profile') }}"><i class="fa-regular fa-pen-to-square"></i> Edit Profile</a>
-        <a class="pp-btn" href="{{ url_for('settings') }}"><i class="fa-solid fa-gear"></i> Settings</a>
+        <div class="pp-label">Profile</div>
+        <div class="pp-actions">
+            <a class="pp-btn" href="{{ url_for('profile') }}">
+                <i class="fa-solid fa-pen-to-square"></i>
+                Edit Profile
+            </a>
+            <a class="pp-btn" href="{{ url_for('settings') }}">
+                <i class="fa-solid fa-gear"></i>
+                Settings
+            </a>
+        </div>
     </div>
 
     <div class="pp-section">

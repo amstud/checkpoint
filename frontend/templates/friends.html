@@ -13,7 +13,7 @@
 </head>
 
 <body>
-    {# Get status like on Home (from inject_globals) #}
+    {# Status + label injectés par inject_globals, avec fallback #}
     {% set _status = _status or 'online' %}
     {% set _status_label = _status_label or 'Online' %}
 
@@ -55,16 +55,19 @@
                 </ul>
             </nav>
 
-            <!-- User button (same as Home) -->
+            <!-- Mini profile (même structure que home.html) -->
             <button class="me-button status-{{ _status }}" id="openProfile" type="button" aria-haspopup="dialog"
-                    aria-controls="profilePanel">
+                aria-controls="profilePanel">
+
                 <div class="me-avatar-wrap">
-                    {% if user.profile_pic %}
-                    <img class="me-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
+                    {% if avatar_url %}
+                    <img class="me-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
                     {% else %}
-                    <div class="me-avatar me-initials">{{ user.username[:1]|upper }}</div>
+                    <div class="me-avatar me-initials">
+                        {{ user.username[:1] | upper }}
+                    </div>
                     {% endif %}
-                    <span class="me-dot" aria-hidden="true"></span>
+                    <span class="me-dot"></span>
                 </div>
 
                 <div class="me-id">
@@ -96,15 +99,22 @@
                     'Do Not Disturb' if f_status=='dnd' else
                     'Invisible'
                 %}
+
                 <li class="dm-item">
                     <div class="dm-avatar-wrap">
                         {% if f.profile_pic %}
-                        <img class="dm-avatar" src="data:image/png;base64,{{ f.profile_pic }}" alt="{{ f.username }}">
+                            {% if f.profile_pic[:4] == 'http' %}
+                                <img class="dm-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                            {% else %}
+                                <img class="dm-avatar" src="data:image/png;base64,{{ f.profile_pic }}" alt="{{ f.username }}">
+                            {% endif %}
                         {% else %}
-                        <div class="dm-avatar">{{ f.username[:1]|upper }}</div>
+                            <div class="dm-avatar">{{ f.username[:1]|upper }}</div>
                         {% endif %}
                         <span class="dm-status-dot {{ dot_class }}"></span>
                     </div>
+
+                    <!-- TEXTE DU DM (nom + statut) -->
                     <div class="dm-meta">
                         <div class="dm-name">{{ f.username }}</div>
                         <div class="dm-sub">{{ status_label }}</div>
@@ -124,11 +134,11 @@
             <div class="friends-topbar">
                 <div class="friends-tabs">
                     <a href="{{ url_for('friends', view='online') }}"
-                       class="friends-tab {{ 'friends-tab-active' if current_view == 'online' else '' }}">
+                        class="friends-tab {{ 'friends-tab-active' if current_view == 'online' else '' }}">
                         <span>Online</span>
                     </a>
                     <a href="{{ url_for('friends', view='all') }}"
-                       class="friends-tab {{ 'friends-tab-active' if current_view == 'all' else '' }}">
+                        class="friends-tab {{ 'friends-tab-active' if current_view == 'all' else '' }}">
                         <span>All</span>
                     </a>
                     <a href="{{ url_for('friends_add') }}" class="friends-tab friends-tab-add">
@@ -150,14 +160,18 @@
                     <li class="friend-requests-item">
                         <div class="friend-requests-from">
                             {% if r.profile_pic %}
-                            <img class="friend-request-avatar"
-                                 src="data:image/png;base64,{{ r.profile_pic }}"
-                                 alt="{{ r.from_user }}">
+                                {% if r.profile_pic[:4] == 'http' %}
+                                    <img class="friend-request-avatar" src="{{ r.profile_pic }}" alt="{{ r.from_user }}">
+                                {% else %}
+                                    <img class="friend-request-avatar" src="data:image/png;base64,{{ r.profile_pic }}"
+                                         alt="{{ r.from_user }}">
+                                {% endif %}
                             {% else %}
-                            <div class="friend-request-avatar initials">
-                                {{ r.from_user[:1]|upper }}
-                            </div>
+                                <div class="friend-request-avatar initials">
+                                    {{ r.from_user[:1]|upper }}
+                                </div>
                             {% endif %}
+
                             <span class="friend-name">{{ r.from_user }}</span>
                         </div>
                         <form method="POST" action="/friend_requests/{{ r.id }}/accept">
@@ -203,11 +217,16 @@
                             <div class="friend-left">
                                 <div class="friend-avatar-wrap">
                                     {% if f.profile_pic %}
-                                    <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
-                                         alt="{{ f.username }}">
+                                        {% if f.profile_pic[:4] == 'http' %}
+                                            <img class="friend-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                                        {% else %}
+                                            <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
+                                                 alt="{{ f.username }}">
+                                        {% endif %}
                                     {% else %}
-                                    <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
+                                        <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
                                     {% endif %}
+
                                     <span class="friend-status-dot {{ dot_class }}"></span>
                                 </div>
                                 <div class="friend-meta">
@@ -221,10 +240,8 @@
                                     <i class="fa-regular fa-comment"></i>
                                 </button>
                                 <form action="/remove_friend/{{ f.username }}" method="POST">
-                                    <button type="submit"
-                                            class="friend-icon-btn remove-icon-btn delete-friend-btn"
-                                            data-friend="{{ f.username }}"
-                                            title="Remove friend">
+                                    <button type="submit" class="friend-icon-btn remove-icon-btn delete-friend-btn"
+                                            data-friend="{{ f.username }}" title="Remove friend">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </form>
@@ -258,11 +275,16 @@
                             <div class="friend-left">
                                 <div class="friend-avatar-wrap">
                                     {% if f.profile_pic %}
-                                    <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
-                                         alt="{{ f.username }}">
+                                        {% if f.profile_pic[:4] == 'http' %}
+                                            <img class="friend-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                                        {% else %}
+                                            <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
+                                                 alt="{{ f.username }}">
+                                        {% endif %}
                                     {% else %}
-                                    <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
+                                        <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
                                     {% endif %}
+
                                     <span class="friend-status-dot {{ dot_class }}"></span>
                                 </div>
                                 <div class="friend-meta">
@@ -276,10 +298,8 @@
                                     <i class="fa-regular fa-comment"></i>
                                 </button>
                                 <form action="/remove_friend/{{ f.username }}" method="POST">
-                                    <button type="submit"
-                                            class="friend-icon-btn remove-icon-btn delete-friend-btn"
-                                            data-friend="{{ f.username }}"
-                                            title="Remove friend">
+                                    <button type="submit" class="friend-icon-btn remove-icon-btn delete-friend-btn"
+                                            data-friend="{{ f.username }}" title="Remove friend">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </form>
@@ -297,15 +317,15 @@
         </main>
     </div>
 
-    <!-- Profile panel (same as home.html) -->
+    <!-- Profile panel (même logique que Home : avatar_url) -->
     <div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
 
     <div class="profilepanel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="pp-title" hidden>
         <div class="pp-header">
             <div class="pp-user">
                 <div class="pp-avatar-wrap">
-                    {% if user.profile_pic %}
-                    <img class="pp-avatar" src="data:image/png;base64,{{ user.profile_pic }}" alt="{{ user.username }}">
+                    {% if avatar_url %}
+                    <img class="pp-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
                     {% else %}
                     <div class="pp-avatar pp-initials">{{ user.username[:1]|upper }}</div>
                     {% endif %}

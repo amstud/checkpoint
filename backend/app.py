@@ -5,6 +5,7 @@ from flask_mail import Mail, Message
 from werkzeug.security import generate_password_hash, check_password_hash
 import base64
 from authlib.integrations.flask_client import OAuth
+from authlib.integrations.base_client.errors import MismatchingStateError
 import json
 import secrets
 import datetime
@@ -189,16 +190,14 @@ def inject_globals():
     else:
         status_label = status.capitalize()
 
-    # <<< NOUVEAU : avatar_url >>>
+    # avatar_url : URL http(s) ou data:base64
     avatar_url = None
     if user:
         pic = user.get("profile_pic")
         if pic:
-            # Si ça commence par http → URL Google/Facebook
             if pic.startswith("http"):
                 avatar_url = pic
             else:
-                # Sinon on suppose du base64
                 avatar_url = f"data:image/png;base64,{pic}"
 
     return {
@@ -208,7 +207,7 @@ def inject_globals():
         "_status": status,
         "_dot": dot_class,
         "_status_label": status_label,
-        "avatar_url": avatar_url,   # <<< injecté dans les templates
+        "avatar_url": avatar_url,
     }
 
 
@@ -909,25 +908,70 @@ def auth_google_callback():
         flash("Connexion Google annulée.", "error")
         return redirect("/")
 
-    token = oauth.google.authorize_access_token()
-    # Récupération des infos utilisateur via l'endpoint userinfo
+    try:
+        token = oauth.google.authorize_access_token()
+    except MismatchingStateError:
+        # CSRF / état expiré : on renvoie simplement l'utilisateur à la page d'accueil
+        flash("Your Google login session has expired. Please try again.", "error")
+        return redirect(url_for("index"))
+    except Exception as e:
+        print("Google OAuth error:", e)
+        flash("Google login failed. Please try again.", "error")
+        return redirect(url_for("index"))
+
+    # Récupération des infos utilisateur via userinfo
     resp = oauth.google.get("userinfo")
     userinfo = resp.json()
 
-    username = (userinfo.get("email") or "").split("@")[0]
     email = userinfo.get("email")
+    if not email:
+        flash("Google account has no email associated.", "error")
+        return redirect(url_for("index"))
+
     profile_pic = userinfo.get("picture")
+    default_username = (email or "").split("@")[0] or "user"
 
     conn = get_conn()
     c = conn.cursor()
-    c.execute("SELECT id FROM users WHERE username = ? OR email = ?", (username, email))
+
+    # 1) On cherche d'abord par email (l'utilisateur peut avoir changé son username)
+    c.execute("SELECT id, username FROM users WHERE email = ?", (email,))
     row = c.fetchone()
-    if not row:
-        c.execute(
-            "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
-            (username, email, profile_pic),
-        )
-        conn.commit()
+
+    if row:
+        user_id, db_username = row
+        # Optionnel : mettre à jour la photo si Google en fournit une
+        if profile_pic:
+            c.execute(
+                "UPDATE users SET profile_pic = ? WHERE id = ?",
+                (profile_pic, user_id),
+            )
+            conn.commit()
+        conn.close()
+
+        # On utilise le username de la BD (personnalisé)
+        session["username"] = db_username
+        return redirect("/home")
+
+    # 2) Sinon, aucun user pour cet email -> on crée un nouveau compte
+    #    On s'assure que le username est unique
+    base_username = default_username
+    candidate = base_username
+    suffix = 1
+    while True:
+        c.execute("SELECT 1 FROM users WHERE username = ?", (candidate,))
+        if not c.fetchone():
+            break
+        suffix += 1
+        candidate = f"{base_username}{suffix}"
+
+    username = candidate
+
+    c.execute(
+        "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
+        (username, email, profile_pic),
+    )
+    conn.commit()
     conn.close()
 
     session["username"] = username
@@ -946,11 +990,13 @@ def auth_facebook_callback():
         "me?fields=id,name,email,picture.type(large)"
     )
     userinfo = resp.json()
-    # facebook returns name, id, email (maybe absent), picture -> data -> url
     email = userinfo.get("email")
     name = userinfo.get("name", "")
-    # create a username from name or id
-    username = (email or name or userinfo.get("id")).split("@")[0].replace(" ", "_")
+    fb_id = userinfo.get("id")
+
+    # username par défaut à partir de l'email ou du nom/ID
+    default_username = (email or name or fb_id or "user").split("@")[0].replace(" ", "_")
+
     profile_pic = None
     pic = userinfo.get("picture")
     if pic and isinstance(pic, dict):
@@ -960,14 +1006,47 @@ def auth_facebook_callback():
 
     conn = get_conn()
     c = conn.cursor()
-    c.execute("SELECT id FROM users WHERE username = ? OR email = ?", (username, email))
-    row = c.fetchone()
-    if not row:
-        c.execute(
-            "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
-            (username, email, profile_pic),
-        )
-        conn.commit()
+
+    # Comme pour Google : priorité à l'email si présent
+    if email:
+        c.execute("SELECT id, username FROM users WHERE email = ?", (email,))
+        row = c.fetchone()
+    else:
+        # Pas d'email → on essaie via username par défaut
+        c.execute("SELECT id, username FROM users WHERE username = ?", (default_username,))
+        row = c.fetchone()
+
+    if row:
+        user_id, db_username = row
+        if profile_pic:
+            c.execute(
+                "UPDATE users SET profile_pic = ? WHERE id = ?",
+                (profile_pic, user_id),
+            )
+            conn.commit()
+        conn.close()
+
+        session["username"] = db_username
+        return redirect("/home")
+
+    # Sinon création d'un nouvel utilisateur, en s'assurant que le username est unique
+    base_username = default_username or "user"
+    candidate = base_username
+    suffix = 1
+    while True:
+        c.execute("SELECT 1 FROM users WHERE username = ?", (candidate,))
+        if not c.fetchone():
+            break
+        suffix += 1
+        candidate = f"{base_username}{suffix}"
+
+    username = candidate
+
+    c.execute(
+        "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
+        (username, email, profile_pic),
+    )
+    conn.commit()
     conn.close()
 
     session["username"] = username
