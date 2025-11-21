@@ -72,6 +72,23 @@ def init_db():
         """
     )
 
+    # -----------------------------------
+    # PLANNING TABLE (no duplicates)
+    # -----------------------------------
+    c.execute(
+        """
+        CREATE TABLE IF NOT EXISTS planning (
+            user TEXT NOT NULL,
+            cell_id INTEGER NOT NULL,
+            content TEXT,
+            state TEXT CHECK(state IN ('available', 'unavailable')),
+            week TEXT NOT NULL,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user, cell_id, week)
+        )
+        """
+    )
+
     # Friend requests
     c.execute(
         """
@@ -234,7 +251,7 @@ def register():
     if c.fetchone():
         conn.close()
         return "Username is already taken", 400
-    
+
     c.execute("SELECT 1 FROM users WHERE email = ?", (email,))
     if c.fetchone():
         conn.close()
@@ -242,27 +259,33 @@ def register():
 
     MAX_USERNAME_LEN = 20
     if len(username) > MAX_USERNAME_LEN:
+        conn.close()
         return f"Username must not exceed {MAX_USERNAME_LEN} characters.", 400
 
     MAX_LEN = 20
 
     import re
     pwd = password
-    
+
     if " " in pwd:
+        conn.close()
         return "Password must not contain spaces.", 400
 
     if len(pwd) > MAX_LEN:
+        conn.close()
         return f"Password must not exceed {MAX_LEN} characters.", 400
 
     # Existing rules: minimum length, one special char, one digit
     if len(pwd) < 8:
+        conn.close()
         return "Password must be at least 8 characters long.", 400
 
     if not re.search(r"[0-9]", pwd):
+        conn.close()
         return "Password must contain at least one digit.", 400
 
     if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
+        conn.close()
         return "Password must contain at least one special character.", 400
 
     hashed_password = generate_password_hash(password)
@@ -275,9 +298,9 @@ def register():
     return redirect("/")
 
 # Config SMTP (exemple avec Gmail)
-app.config['MAIL_SERVER'] = 'smtp.gmail.com'  
-app.config['MAIL_PORT'] = 587  
-app.config['MAIL_USE_TLS'] = True  
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'
+app.config['MAIL_PORT'] = 587
+app.config['MAIL_USE_TLS'] = True
 app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME')
 app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD')
 app.config['MAIL_DEFAULT_SENDER'] = os.environ.get('MAIL_USERNAME')
@@ -342,7 +365,7 @@ def forgot_password():
             mail.send(msg)
         except Exception as e:
             print("Erreur envoi email :", e)
-        
+
         # For development (no e-mail server needed)
         print("=== LIEN DE RÉINITIALISATION ===")
         print(reset_link)
@@ -452,6 +475,9 @@ def delete_account():
 
         # Supprimer ses demandes d'amis
         c.execute("DELETE FROM friend_requests WHERE from_user = ? OR to_user = ?", (username, username))
+
+        # Supprimer ses plannings
+        c.execute("DELETE FROM planning WHERE user = ?", (username,))
 
         conn.commit()
         conn.close()
@@ -565,6 +591,10 @@ def update_profile():
     if not username or not email:
         return "Username and email are required", 400
 
+    conn = get_conn()
+    c = conn.cursor()
+
+    # Vérifier que l'email n'est pas déjà pris par un autre compte
     c.execute(
         "SELECT id FROM users WHERE email = ? AND username != ?",
         (email, session["username"]),
@@ -575,6 +605,7 @@ def update_profile():
 
     MAX_USERNAME_LEN = 20
     if len(username) > MAX_USERNAME_LEN:
+        conn.close()
         return f"Username must not exceed {MAX_USERNAME_LEN} characters.", 400
 
     # --- Vérification du mot de passe UNIQUEMENT si l'utilisateur veut le changer ---
@@ -585,24 +616,26 @@ def update_profile():
         pwd = password
 
         if " " in pwd:
+            conn.close()
             return "Password must not contain spaces.", 400
 
         if len(pwd) > MAX_LEN:
+            conn.close()
             return f"Password must not exceed {MAX_LEN} characters.", 400
 
         if len(pwd) < 8:
+            conn.close()
             return "Password must be at least 8 characters long.", 400
 
         if not re.search(r"[0-9]", pwd):
+            conn.close()
             return "Password must contain at least one digit.", 400
 
         if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
+            conn.close()
             return "Password must contain at least one special character.", 400
 
         hashed_password = generate_password_hash(password)
-
-    conn = get_conn()
-    c = conn.cursor()
 
     # Vérifier que le nouveau username n'est pas déjà pris par quelqu'un d'autre
     c.execute(
@@ -1097,6 +1130,78 @@ def auth_facebook_callback():
 
     session["username"] = username
     return redirect("/home")
+
+
+# ---------------------------
+# API PLANNING (Schedule)
+# ---------------------------
+
+@app.route("/api/planning", methods=["GET"])
+def api_get_planning():
+    if "username" not in session:
+        return {"error": "unauthenticated"}, 401
+
+    username = session["username"]
+    week = request.args.get("week")
+
+    if not week:
+        return {"error": "missing week"}, 400
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    c.execute("""
+        SELECT cell_id, content, state
+        FROM planning
+        WHERE user = ? AND week = ?
+        ORDER BY cell_id ASC
+    """, (username, week))
+
+    rows = c.fetchall()
+    conn.close()
+
+    items = [{"cell_id": r[0], "content": r[1] or "", "state": r[2]} for r in rows]
+
+    return {"items": items}, 200
+
+
+@app.route("/api/planning", methods=["POST"])
+def api_save_planning():
+    if "username" not in session:
+        return {"error": "unauthenticated"}, 401
+
+    username = session["username"]
+
+    payload = request.get_json()
+    week = payload.get("week")
+    items = payload.get("items", [])
+
+    if not week:
+        return {"error": "missing week"}, 400
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    for it in items:
+        cell_id = it["cell_id"]
+        content = it["content"]
+        state = it["state"]
+
+        c.execute("""
+            INSERT INTO planning (user, cell_id, content, state, week)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(user, cell_id, week)
+            DO UPDATE SET
+                content = excluded.content,
+                state = excluded.state,
+                updated_at = CURRENT_TIMESTAMP
+        """, (username, cell_id, content, state, week))
+
+    conn.commit()
+    conn.close()
+
+    return {"ok": True}, 200
+
 
 # -----------
 # Run local

@@ -15,7 +15,7 @@ function updateWeekHeaders(mondayDate) {
         d.setDate(d.getDate() + i);
 
         const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
-        const dayMonth = d.toLocaleDateString("en-US", {day: "numeric" });
+        const dayMonth = d.toLocaleDateString("en-US", { day: "numeric" });
 
         headers[i].textContent = `${weekday} ${dayMonth}`;
     }
@@ -32,6 +32,70 @@ function getMonday(d) {
 // INITIALISATION DOM — UN SEUL LISTENER
 // ================================
 window.addEventListener("DOMContentLoaded", () => {
+
+    // ==========================================
+    // PLANNING — EDIT MODE, POPUPS, SAVE, LOAD
+    // (déclaré ici pour être hoisté et utilisable partout)
+    // ==========================================
+    const cells = document.querySelectorAll(".calendar-cell");
+    const editButton = document.querySelector(".add-button");
+    let editMode = false;
+
+    const isUnavailable = txt => ["indisponible", "unavailable"].includes(txt.trim().toLowerCase());
+    const isAvailable = txt => ["disponible", "available"].includes(txt.trim().toLowerCase());
+
+    // On le déclare ici pour pouvoir l'appeler depuis le listener weekChange
+    function loadSchedule() {
+        if (!currentWeekMonday) return; // sécurité
+
+        fetch(`/api/planning?week=${encodeURIComponent(currentWeekMonday)}`)
+            .then(r => r.json())
+            .then(payload => {
+                const items = payload.items || [];
+                const cells = document.querySelectorAll(".calendar-cell");
+
+                // Clear grid BEFORE applying DB values
+                cells.forEach(c => {
+                    c.textContent = "";
+                    c.classList.remove("available", "unavailable");
+                });
+
+                items.forEach(it => {
+                    const cell = cells[it.cell_id];
+                    if (!cell) return;
+
+                    cell.textContent = it.content || "";
+
+                    if (it.state === "unavailable") {
+                        cell.classList.add("unavailable");
+                    } else if (cell.textContent.length) {
+                        cell.classList.add("available");
+                    }
+                });
+            });
+    }
+
+    function saveSchedule() {
+        if (!currentWeekMonday) return; // sécurité
+
+        const data = [];
+        document.querySelectorAll(".calendar-cell").forEach((cell, index) => {
+            data.push({
+                cell_id: index,
+                content: cell.textContent.trim(),
+                state: cell.classList.contains("unavailable") ? "unavailable" : "available"
+            });
+        });
+
+        fetch("/api/planning", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                week: currentWeekMonday,
+                items: data
+            })
+        });
+    }
 
     // ==========================================
     // MINI CALENDAR LOGIC
@@ -63,6 +127,8 @@ window.addEventListener("DOMContentLoaded", () => {
 
             let offset = (first.getDay() + 6) % 7;
 
+            // En-têtes (L M M J V S D) sont déjà dans le HTML
+
             for (let i = 0; i < offset; i++) {
                 const empty = document.createElement("div");
                 empty.classList.add("day", "empty");
@@ -80,22 +146,16 @@ window.addEventListener("DOMContentLoaded", () => {
                 div.dataset.day = d;
                 div.dataset.month = m;
                 div.dataset.year = y;
-                div.dataset.date = date.toISOString(); // 🔥 obligatoire
-
+                div.dataset.date = date.toISOString(); // 🔥 obligatoire pour le hover
 
                 div.addEventListener("click", () => {
                     selectWeek(date);
-                    highlightWeek(date);   // 🔥 appelle ton highlight ici
+                    highlightWeek(date);
                 });
 
                 grid.appendChild(div);
             }
-
         }
-
-
-
-
 
         function clearSelection() {
             grid.querySelectorAll(".day.selected").forEach(d =>
@@ -103,15 +163,20 @@ window.addEventListener("DOMContentLoaded", () => {
             );
         }
 
+        // ✅ VERSION CORRIGÉE : on utilise toujours "YYYY-MM-DD" comme clé de semaine
         function selectWeek(date) {
             clearSelection();
 
             const monday = getMonday(date);
 
-            currentWeekMonday = monday.toISOString();
+            // Clé de semaine canonique (monday) : "YYYY-MM-DD"
+            const weekKey = monday.toISOString().split("T")[0];
+            currentWeekMonday = weekKey;
+
             updateWeekHeaders(monday);
 
-            highlightWeek(date); //
+            highlightWeek(date);
+
             grid.querySelectorAll(".day").forEach(cell => {
                 if (!cell.dataset.date) return;
 
@@ -121,10 +186,18 @@ window.addEventListener("DOMContentLoaded", () => {
                 if (diff >= 0 && diff < 7) cell.classList.add("selected");
             });
 
+            // On émet aussi la clé "YYYY-MM-DD"
             document.dispatchEvent(new CustomEvent("weekChange", {
-                detail: { monday: monday.toISOString() }
+                detail: { monday: weekKey }
             }));
         }
+
+        // ⚠️ On écoute weekChange AVANT d'appeler selectWeek()
+        // ✅ VERSION CORRIGÉE : on ne remet plus un ISO complet, on garde "YYYY-MM-DD"
+        document.addEventListener("weekChange", e => {
+            currentWeekMonday = e.detail.monday;
+            loadSchedule();
+        });
 
         prevBtn.addEventListener("click", () => {
             current.setMonth(current.getMonth() - 1);
@@ -137,7 +210,7 @@ window.addEventListener("DOMContentLoaded", () => {
         });
 
         buildMonth(current);
-        selectWeek(new Date())
+        selectWeek(new Date()); // déclenche weekChange → loadSchedule()
 
         // =========================
         // HOVER : highlight toute la semaine
@@ -157,14 +230,8 @@ window.addEventListener("DOMContentLoaded", () => {
     }
 
     // ==========================================
-    // PLANNING — EDIT MODE, POPUPS, SAVE, LOAD
+    // PLANNING — EDIT POPUP + INIT CLASSES
     // ==========================================
-    const cells = document.querySelectorAll(".calendar-cell");
-    const editButton = document.querySelector(".add-button");
-    let editMode = false;
-
-    const isUnavailable = txt => ["indisponible", "unavailable"].includes(txt.trim().toLowerCase());
-    const isAvailable = txt => ["disponible", "available"].includes(txt.trim().toLowerCase());
 
     cells.forEach(cell => {
         const t = cell.textContent.trim();
@@ -214,7 +281,7 @@ window.addEventListener("DOMContentLoaded", () => {
         <div class="error-msg" style="display:none; color:#ff5555; margin-top:6px; font-size:13px;">
             Invalid text (letters, numbers, accents only, max 30 chars)
         </div>
-    `;
+        `;
         document.body.appendChild(popup);
 
         const r = cell.getBoundingClientRect();
@@ -226,20 +293,29 @@ window.addEventListener("DOMContentLoaded", () => {
 
         const validFreeInput = /^[a-zA-Z0-9À-ÿ\s\-']{1,30}$/;
 
+        function showError(msg) {
+            errorBox.style.display = "block";
+            errorBox.textContent = msg;
+
+            input.classList.add("input-error");
+            input.style.animation = "none";
+            void input.offsetWidth;
+            input.style.animation = "shake 0.25s ease";
+        }
+
+        function clearError() {
+            errorBox.style.display = "none";
+            input.classList.remove("input-error");
+        }
+
         function apply(val) {
             const raw = val.trim().toLowerCase();
 
-            // ---------------------------------------
-            // 1) CHAMP VIDE → erreur + popup reste ouvert
-            // ---------------------------------------
             if (raw === "") {
                 showError("This field cannot be empty.");
                 return;
             }
 
-            // ---------------------------------------
-            // 2) REGEX → texte libre invalide
-            // ---------------------------------------
             if (
                 !isAvailable(raw) &&
                 !isUnavailable(raw) &&
@@ -249,9 +325,6 @@ window.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // ---------------------------------------
-            // 3) Tout est OK → on applique
-            // ---------------------------------------
             clearError();
             cell.classList.remove("available", "unavailable");
 
@@ -270,27 +343,6 @@ window.addEventListener("DOMContentLoaded", () => {
             saveSchedule();
         }
 
-        // ---------------------------------------
-        // Fonction pour afficher l'erreur + animation
-        // ---------------------------------------
-        function showError(msg) {
-            errorBox.style.display = "block";
-            errorBox.textContent = msg;
-
-            input.classList.add("input-error");
-
-            // relance l’animation
-            input.style.animation = "none";
-            void input.offsetWidth;
-            input.style.animation = "shake 0.25s ease";
-        }
-
-        function clearError() {
-            errorBox.style.display = "none";
-            input.classList.remove("input-error");
-        }
-
-        // BOUTONS
         popup.querySelector(".save-btn").onclick = () => apply(input.value);
         popup.querySelector(".delete-btn").onclick = () => {
             cell.textContent = "";
@@ -303,7 +355,6 @@ window.addEventListener("DOMContentLoaded", () => {
         popup.querySelector(".unavailable-btn").onclick = () => apply("Unavailable");
     }
 
-
     cells.forEach(cell => {
         cell.addEventListener("click", e => {
             if (!editMode) return;
@@ -311,47 +362,11 @@ window.addEventListener("DOMContentLoaded", () => {
             openEditPopup(cell);
         });
     });
-
-    function saveSchedule() {
-        const data = [];
-        document.querySelectorAll(".calendar-cell").forEach((cell, index) => {
-            data.push({
-                id: index,
-                content: cell.textContent.trim(),
-                state: cell.classList.contains("unavailable") ? "unavailable" : "available",
-                week: currentWeekMonday
-            });
-        });
-
-        fetch("/api/planning", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ items: data })
-        });
-    }
-
-    function loadSchedule() {
-        fetch("/api/planning")
-            .then(r => r.json())
-            .then(payload => {
-                const items = payload.items || [];
-                const cells = document.querySelectorAll(".calendar-cell");
-
-                items.forEach((it, i) => {
-                    if (!cells[i]) return;
-                    const cell = cells[i];
-
-                    cell.textContent = it.content || "";
-                    cell.classList.remove("available", "unavailable");
-
-                    if (it.state === "unavailable") cell.classList.add("unavailable");
-                    else if (cell.textContent.length) cell.classList.add("available");
-                });
-            });
-    }
-
-    loadSchedule();
 });
+
+// ================================
+// HIGHLIGHT HELPERS (en dehors du DOMContentLoaded)
+// ================================
 function highlightWeek(selectedDate) {
     const days = document.querySelectorAll('.mini-calendar .day');
 
@@ -362,7 +377,6 @@ function highlightWeek(selectedDate) {
     const sel = new Date(selectedDate);
     const weekday = sel.getDay(); // 0=Sun, 1=Mon...
 
-    // On se base sur Lundi comme début
     const monday = new Date(sel);
     monday.setDate(sel.getDate() - ((weekday + 6) % 7));
 
@@ -378,8 +392,6 @@ function highlightWeek(selectedDate) {
 
         if (match) {
             match.classList.add("week-highlight");
-
-            // jour sélectionné = plus visible
             if (day.toDateString() === sel.toDateString()) {
                 match.classList.add("week-selected");
             }
@@ -408,5 +420,3 @@ function highlightHoverWeek(date) {
         if (match) match.classList.add("week-hover");
     }
 }
-
-
