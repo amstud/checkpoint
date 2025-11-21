@@ -908,74 +908,64 @@ def auth_google_callback():
         flash("Connexion Google annulée.", "error")
         return redirect("/")
 
-    try:
-        token = oauth.google.authorize_access_token()
-    except MismatchingStateError:
-        # CSRF / état expiré : on renvoie simplement l'utilisateur à la page d'accueil
-        flash("Your Google login session has expired. Please try again.", "error")
-        return redirect(url_for("index"))
-    except Exception as e:
-        print("Google OAuth error:", e)
-        flash("Google login failed. Please try again.", "error")
-        return redirect(url_for("index"))
-
-    # Récupération des infos utilisateur via userinfo
+    # Récupération du token + des infos user
+    token = oauth.google.authorize_access_token()
     resp = oauth.google.get("userinfo")
     userinfo = resp.json()
 
     email = userinfo.get("email")
-    if not email:
-        flash("Google account has no email associated.", "error")
-        return redirect(url_for("index"))
+    profile_pic_google = userinfo.get("picture")
+    base_username = (email or "").split("@")[0]
 
-    profile_pic = userinfo.get("picture")
-    default_username = (email or "").split("@")[0] or "user"
+    if not email:
+        flash("Impossible de récupérer l'email depuis Google.", "error")
+        return redirect("/")
 
     conn = get_conn()
     c = conn.cursor()
 
-    # 1) On cherche d'abord par email (l'utilisateur peut avoir changé son username)
-    c.execute("SELECT id, username FROM users WHERE email = ?", (email,))
+    # 1) On cherche l'utilisateur EXISTANT par email
+    c.execute(
+        "SELECT id, username, profile_pic FROM users WHERE email = ?",
+        (email,),
+    )
     row = c.fetchone()
 
-    if row:
-        user_id, db_username = row
-        # Optionnel : mettre à jour la photo si Google en fournit une
-        if profile_pic:
+    if row is None:
+        # 2) Nouvel utilisateur -> on doit trouver un username libre
+        username = base_username
+        suffix = 1
+        while True:
+            c.execute("SELECT 1 FROM users WHERE username = ?", (username,))
+            if not c.fetchone():
+                break
+            username = f"{base_username}{suffix}"
+            suffix += 1
+
+        c.execute(
+            "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
+            (username, email, profile_pic_google),
+        )
+        conn.commit()
+        session["username"] = username
+    else:
+        user_id, db_username, db_profile_pic = row
+
+        # 3) Utilisateur déjà existant :
+        #    - on garde SON username actuel (db_username)
+        #    - on NE REMPLACE la photo QUE s'il n'en a pas encore
+        if not db_profile_pic and profile_pic_google:
             c.execute(
                 "UPDATE users SET profile_pic = ? WHERE id = ?",
-                (profile_pic, user_id),
+                (profile_pic_google, user_id),
             )
             conn.commit()
-        conn.close()
 
-        # On utilise le username de la BD (personnalisé)
         session["username"] = db_username
-        return redirect("/home")
 
-    # 2) Sinon, aucun user pour cet email -> on crée un nouveau compte
-    #    On s'assure que le username est unique
-    base_username = default_username
-    candidate = base_username
-    suffix = 1
-    while True:
-        c.execute("SELECT 1 FROM users WHERE username = ?", (candidate,))
-        if not c.fetchone():
-            break
-        suffix += 1
-        candidate = f"{base_username}{suffix}"
-
-    username = candidate
-
-    c.execute(
-        "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
-        (username, email, profile_pic),
-    )
-    conn.commit()
     conn.close()
-
-    session["username"] = username
     return redirect("/home")
+
 
 @app.route("/auth/facebook")
 def auth_facebook():
