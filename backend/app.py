@@ -433,6 +433,41 @@ def settings():
     }
     return render_template("settings.html", user=user_data)
 
+@app.route('/delete_account', methods=['POST'])
+def delete_account():
+    if 'username' not in session:
+        flash('You must be logged in to delete your account.', 'error')
+        return redirect(url_for('index'))
+
+    username = session['username']
+    conn = get_conn()
+    c = conn.cursor()
+
+    try:
+        # Supprimer l'utilisateur
+        c.execute("DELETE FROM users WHERE username = ?", (username,))
+
+        # Supprimer ses amis (les deux côtés)
+        c.execute("DELETE FROM friends WHERE user = ? OR friend = ?", (username, username))
+
+        # Supprimer ses demandes d'amis
+        c.execute("DELETE FROM friend_requests WHERE from_user = ? OR to_user = ?", (username, username))
+
+        conn.commit()
+        conn.close()
+
+        # Déconnexion
+        session.pop('username', None)
+
+        flash('Your account has been deleted.', 'success')
+        return redirect(url_for('index'))
+
+    except Exception as e:
+        conn.rollback()
+        conn.close()
+        flash('An error occurred while deleting your account.', 'error')
+        return redirect(url_for('settings'))
+
 @app.route("/profile")
 def profile():
     if "username" not in session:
