@@ -59,7 +59,6 @@ def init_db():
         )
         """
     )
-
     # Friendships (symmetric links stored twice: (A,B) and (B,A))
     c.execute(
         """
@@ -72,6 +71,23 @@ def init_db():
         """
     )
 
+# -----------------------------------
+# PLANNING TABLE (no duplicates)
+# -----------------------------------
+
+c.execute(
+    """
+    CREATE TABLE IF NOT EXISTS planning (
+        user TEXT NOT NULL,
+        cell_id INTEGER NOT NULL,
+        content TEXT,
+        state TEXT CHECK(state IN ('available', 'unavailable')),
+        week TEXT NOT NULL,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user, cell_id, week)
+    )
+    """
+)
     # Friend requests
     c.execute(
         """
@@ -96,6 +112,8 @@ def init_db():
         )
         """
     )
+
+
 
     conn.commit()
     conn.close()
