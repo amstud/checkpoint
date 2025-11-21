@@ -8,10 +8,14 @@ from authlib.integrations.flask_client import OAuth
 import json
 import secrets
 import datetime
+from dotenv import load_dotenv   # <<< AJOUT
 
 # --- Dirs ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # .../backend
 FRONT_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "frontend"))
+
+# Charger le fichier .env situé dans le même dossier que app.py
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 # --- Flask app ---
 app = Flask(
@@ -43,7 +47,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,
             email TEXT,
-            password TEXT NOT NULL,
+            password TEXT,
             profile_pic TEXT,
             bio TEXT,
             theme TEXT DEFAULT 'dark',
@@ -157,11 +161,6 @@ def load_user():
 
 @app.context_processor
 def inject_globals():
-    """
-    1) Inject 'user' (or None) to avoid Jinja 'user is undefined'.
-    2) Inject 'current_theme' and, if custom, override CSS variables.
-    3) Inject current status (_status / _dot / _status_label).
-    """
     user = getattr(g, "user", None)
     theme = (user and user.get("theme")) or "dark"
 
@@ -174,7 +173,6 @@ def inject_globals():
             "--primary-ink": user.get("ink_color") or "#111111",
         }
 
-    # current (persistent) status
     status = (user and user.get("status")) or "online"
     if status not in ("online", "idle", "dnd", "invisible"):
         status = "online"
@@ -191,6 +189,18 @@ def inject_globals():
     else:
         status_label = status.capitalize()
 
+    # <<< NOUVEAU : avatar_url >>>
+    avatar_url = None
+    if user:
+        pic = user.get("profile_pic")
+        if pic:
+            # Si ça commence par http → URL Google/Facebook
+            if pic.startswith("http"):
+                avatar_url = pic
+            else:
+                # Sinon on suppose du base64
+                avatar_url = f"data:image/png;base64,{pic}"
+
     return {
         "user": user,
         "current_theme": theme,
@@ -198,7 +208,9 @@ def inject_globals():
         "_status": status,
         "_dot": dot_class,
         "_status_label": status_label,
+        "avatar_url": avatar_url,   # <<< injecté dans les templates
     }
+
 
 # ---------
 # Routes
@@ -254,18 +266,15 @@ def register():
     conn.close()
     return redirect("/")
 
-
-
 # Config SMTP (exemple avec Gmail)
 app.config['MAIL_SERVER'] = 'smtp.gmail.com'  
 app.config['MAIL_PORT'] = 587  
 app.config['MAIL_USE_TLS'] = True  
-app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME')  # ton email ici
-app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD')  # ton mot de passe/app password ici
+app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME')
+app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD')
 app.config['MAIL_DEFAULT_SENDER'] = os.environ.get('MAIL_USERNAME')
 
 mail = Mail(app)
-
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -316,9 +325,9 @@ def forgot_password():
 
         # Envoi email réel
         msg = Message(
-        subject="Réinitialisation de votre mot de passe",
-        recipients=[email],
-        body=f"Bonjour,\n\nPour réinitialiser votre mot de passe, cliquez sur ce lien : {reset_link}\n\nCe lien expire dans 15 minutes.\n\nCordialement,\nL'équipe Checkpoint"
+            subject="Réinitialisation de votre mot de passe",
+            recipients=[email],
+            body=f"Bonjour,\n\nPour réinitialiser votre mot de passe, cliquez sur ce lien : {reset_link}\n\nCe lien expire dans 15 minutes.\n\nCordialement,\nL'équipe Checkpoint"
         )
 
         try:
@@ -377,21 +386,17 @@ def reset_password(token):
     conn.close()
     return render_template("reset_password.html", token=token)
 
-
-
 @app.route("/home")
 def home():
     if "username" not in session:
         return redirect("/")
     return render_template("home.html")
 
-
 @app.route("/schedule")
 def schedule():
     if "username" not in session:
         return redirect("/")
     return render_template("schedule.html")
-
 
 @app.route("/settings")
 def settings():
@@ -420,7 +425,6 @@ def settings():
     }
     return render_template("settings.html", user=user_data)
 
-
 @app.route("/profile")
 def profile():
     if "username" not in session:
@@ -444,7 +448,6 @@ def profile():
         "profile_pic": u[2],
     }
     return render_template("profile.html", user=user_data)
-
 
 @app.route("/logout")
 def logout():
@@ -498,55 +501,55 @@ def settings_appearance():
 
     return redirect("/settings/appearance")
 
-# ---------------------------
-# Profile update (account)
-# ---------------------------
 @app.route("/update_profile", methods=["POST"])
 def update_profile():
     if "username" not in session:
         return redirect("/")
 
-    # Fields from the "My Account" form
+    # Champs du formulaire "My Account"
     username = request.form.get("username", "").strip()
-    email = request.form.get("email", "").strip()
-    password = request.form.get("password", "")
-    bio = request.form.get("bio", "").strip()
+    email    = request.form.get("email", "").strip()
+    password = request.form.get("password", "")  # peut être vide
+    bio      = request.form.get("bio", "").strip()
 
-    # Avatar (optional)
+    # Avatar (optionnel)
     avatar_file = request.files.get("avatar")
     profile_pic = None
     if avatar_file and avatar_file.filename:
         profile_pic = base64.b64encode(avatar_file.read()).decode("utf-8")
 
-    # Basic checks
+    # Vérifs de base
     if not username or not email:
         return "Username and email are required", 400
 
-    MAX_LEN = 32
+    # --- Vérification du mot de passe UNIQUEMENT si l'utilisateur veut le changer ---
+    hashed_password = None
+    if password:  # => l'utilisateur a saisi quelque chose
+        MAX_LEN = 32
+        import re
+        pwd = password
 
-    import re
-    pwd = password
-    
-    if " " in pwd:
-        return "Password must not contain spaces.", 400
+        if " " in pwd:
+            return "Password must not contain spaces.", 400
 
-    if len(pwd) > MAX_LEN:
-        return f"Password must not exceed {MAX_LEN} characters.", 400
+        if len(pwd) > MAX_LEN:
+            return f"Password must not exceed {MAX_LEN} characters.", 400
 
-    # Existing rules: minimum length, one special char, one digit
-    if len(pwd) < 8:
-        return "Password must be at least 8 characters long.", 400
+        if len(pwd) < 8:
+            return "Password must be at least 8 characters long.", 400
 
-    if not re.search(r"[0-9]", pwd):
-        return "Password must contain at least one digit.", 400
+        if not re.search(r"[0-9]", pwd):
+            return "Password must contain at least one digit.", 400
 
-    if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
-        return "Password must contain at least one special character.", 400
+        if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
+            return "Password must contain at least one special character.", 400
+
+        hashed_password = generate_password_hash(password)
 
     conn = get_conn()
     c = conn.cursor()
 
-    # Username already taken by someone else?
+    # Vérifier que le nouveau username n'est pas déjà pris par quelqu'un d'autre
     c.execute(
         "SELECT id FROM users WHERE username = ? AND username != ?",
         (username, session["username"]),
@@ -555,13 +558,14 @@ def update_profile():
         conn.close()
         return "Username is already taken", 400
 
-    # Build dynamic UPDATE
+    # Construction dynamique de la requête UPDATE
     fields = ["username = ?", "email = ?", "bio = ?"]
     params = [username, email, bio]
 
-    if password:
+    if hashed_password is not None:
         fields.append("password = ?")
-        params.append(generate_password_hash(password))
+        params.append(hashed_password)
+
     if profile_pic:
         fields.append("profile_pic = ?")
         params.append(profile_pic)
@@ -572,7 +576,7 @@ def update_profile():
     conn.commit()
     conn.close()
 
-    # Update session if username changed
+    # Si le username a changé, mettre à jour la session
     session["username"] = username
     return redirect("/settings")
 
@@ -628,8 +632,8 @@ def _get_friend_context(username: str):
     friends_list = [
         {
             "username": r[0],
-            "status": (r[1] or "online").lower(),   # normalized status
-            "profile_pic": r[2],                    # base64 or None
+            "status": (r[1] or "online").lower(),
+            "profile_pic": r[2],
         }
         for r in friends_rows
     ]
@@ -645,7 +649,6 @@ def _get_friend_context(username: str):
     ]
 
     return friends_list, incoming_requests, outgoing_requests
-
 
 @app.route("/friends")
 def friends():
@@ -667,7 +670,6 @@ def friends():
         view=view,
     )
 
-
 @app.route("/friends/add")
 def friends_add():
     if "username" not in session:
@@ -682,7 +684,6 @@ def friends_add():
         incoming_requests=incoming_requests,
         outgoing_requests=outgoing_requests,
     )
-
 
 @app.route("/add_friend", methods=["POST"])
 def add_friend():
@@ -770,7 +771,6 @@ def add_friend():
     flash(f"Friend request sent to {friend_name}.", "success")
     return redirect("/friends/add")
 
-
 @app.route("/friend_requests/<int:req_id>/accept", methods=["POST"])
 def accept_friend_request(req_id):
     """Accept a friend request: create the friendship and mark request as accepted."""
@@ -818,7 +818,6 @@ def accept_friend_request(req_id):
     conn.commit()
     conn.close()
     return redirect("/friends")
-
 
 @app.route("/remove_friend/<friend>", methods=["POST"])
 def remove_friend(friend):
@@ -873,20 +872,16 @@ def set_status():
     session["status"] = new_status
     return {"ok": True, "status": new_status}
 
-
 oauth = OAuth(app)
 
-# Google
+# Google (OpenID complet)
 oauth.register(
-    name='google',
+    name="google",
     client_id=os.environ.get("GOOGLE_CLIENT_ID"),
     client_secret=os.environ.get("GOOGLE_CLIENT_SECRET"),
-    access_token_url='https://oauth2.googleapis.com/token',
-    access_token_params=None,
-    authorize_url='https://accounts.google.com/o/oauth2/v2/auth',
-    authorize_params=None,
-    api_base_url='https://openidconnect.googleapis.com/v1/',
-    client_kwargs={'scope': 'openid email profile'},
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    api_base_url="https://openidconnect.googleapis.com/v1/",  # <- important
+    client_kwargs={"scope": "openid email profile"},
 )
 
 # Facebook
@@ -904,25 +899,30 @@ oauth.register(
 @app.route("/auth/google")
 def auth_google():
     redirect_uri = url_for("auth_google_callback", _external=True)
+    print("Redirect URI =", redirect_uri)  # debug
     return oauth.google.authorize_redirect(redirect_uri)
 
 @app.route("/auth/google/callback")
 def auth_google_callback():
+    # Si l'utilisateur clique sur "Annuler"
+    if "error" in request.args:
+        flash("Connexion Google annulée.", "error")
+        return redirect("/")
+
     token = oauth.google.authorize_access_token()
-    # userinfo via OpenID Connect endpoint
-    userinfo = oauth.google.get('userinfo').json()
-    # userinfo contient typiquement: sub, name, email, picture
+    # Récupération des infos utilisateur via l'endpoint userinfo
+    resp = oauth.google.get("userinfo")
+    userinfo = resp.json()
+
     username = (userinfo.get("email") or "").split("@")[0]
     email = userinfo.get("email")
     profile_pic = userinfo.get("picture")
 
-    # Insert or update user in DB
     conn = get_conn()
     c = conn.cursor()
     c.execute("SELECT id FROM users WHERE username = ? OR email = ?", (username, email))
     row = c.fetchone()
     if not row:
-        # create user (no local password; OAuth users can set one in settings)
         c.execute(
             "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
             (username, email, profile_pic),
@@ -933,12 +933,10 @@ def auth_google_callback():
     session["username"] = username
     return redirect("/home")
 
-
 @app.route("/auth/facebook")
 def auth_facebook():
     redirect_uri = url_for("auth_facebook_callback", _external=True)
     return oauth.facebook.authorize_redirect(redirect_uri)
-
 
 @app.route("/auth/facebook/callback")
 def auth_facebook_callback():
@@ -975,10 +973,8 @@ def auth_facebook_callback():
     session["username"] = username
     return redirect("/home")
 
-
 # -----------
 # Run local
 # -----------
 if __name__ == "__main__":
-    app.run(debug=True)
-
+    app.run(debug=True, host="localhost")
