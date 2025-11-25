@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, redirect, session, g, flash, url_for
-import sqlite3
+import requests
+from mimetypes import guess_type
 import os
 from flask_mail import Mail, Message
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -9,7 +10,8 @@ from authlib.integrations.base_client.errors import MismatchingStateError
 import json
 import secrets
 import datetime
-from dotenv import load_dotenv   # <<< AJOUT
+from dotenv import load_dotenv
+import psycopg2
 
 # --- Dirs ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # .../backend
@@ -29,117 +31,62 @@ app = Flask(
 # Secret key (ENV > fallback)
 app.secret_key = os.environ.get("SECRET_KEY", "dev_secret_key")
 
-# --- DB path (ENV > fallback) ---
-DB_PATH = os.environ.get("DB_PATH") or os.path.join(BASE_DIR, "users.db")
+# --- Supabase DB URL ---
+SUPABASE_DB_URL = os.environ.get("SUPABASE_DB_URL")
 
-# --- Small helper ---
+
 def get_conn():
-    return sqlite3.connect(DB_PATH)
+    """Connexion à la base Supabase/Postgres."""
+    if not SUPABASE_DB_URL:
+        raise RuntimeError("SUPABASE_DB_URL is not configured in .env")
+    return psycopg2.connect(SUPABASE_DB_URL)
 
-# --- DB init ---
+
+# --- DB init (no-op: le schéma est géré côté Supabase) ---
 def init_db():
-    conn = get_conn()
-    c = conn.cursor()
+    """Les tables doivent être créées via la console SQL Supabase."""
+    pass
 
-    # Users
-    c.execute(
-        """
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password TEXT,
-            profile_pic TEXT,
-            bio TEXT,
-            theme TEXT DEFAULT 'dark',
-            primary_color TEXT,
-            bg_color TEXT,
-            ink_color TEXT,
-            status TEXT DEFAULT 'online'
-        )
-        """
-    )
-
-    # Friendships (symmetric links stored twice: (A,B) and (B,A))
-    c.execute(
-        """
-        CREATE TABLE IF NOT EXISTS friends (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user TEXT NOT NULL,
-            friend TEXT NOT NULL,
-            UNIQUE(user, friend)
-        )
-        """
-    )
-
-    # -----------------------------------
-    # PLANNING TABLE (no duplicates)
-    # -----------------------------------
-    c.execute(
-        """
-        CREATE TABLE IF NOT EXISTS planning (
-            user TEXT NOT NULL,
-            cell_id INTEGER NOT NULL,
-            content TEXT,
-            state TEXT CHECK(state IN ('available', 'unavailable')),
-            week TEXT NOT NULL,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (user, cell_id, week)
-        )
-        """
-    )
-
-    # Friend requests
-    c.execute(
-        """
-        CREATE TABLE IF NOT EXISTS friend_requests (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            from_user TEXT NOT NULL,
-            to_user TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending',  -- pending / accepted / declined
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(from_user, to_user)
-        )
-        """
-    )
-    # Password reset tokens
-    c.execute(
-        """
-        CREATE TABLE IF NOT EXISTS password_resets (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            email TEXT NOT NULL,
-            token TEXT NOT NULL,
-            expires_at TEXT NOT NULL
-        )
-        """
-    )
-
-    conn.commit()
-    conn.close()
 
 def add_columns_if_missing():
-    conn = get_conn()
-    c = conn.cursor()
-    for sql in [
-        "ALTER TABLE users ADD COLUMN profile_pic TEXT",
-        "ALTER TABLE users ADD COLUMN bio TEXT",
-        "ALTER TABLE users ADD COLUMN theme TEXT DEFAULT 'dark'",
-        "ALTER TABLE users ADD COLUMN primary_color TEXT",
-        "ALTER TABLE users ADD COLUMN bg_color TEXT",
-        "ALTER TABLE users ADD COLUMN ink_color TEXT",
-        "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'online'",
-    ]:
-        try:
-            c.execute(sql)
-        except sqlite3.OperationalError:
-            # column already exists
-            pass
-    conn.commit()
-    conn.close()
+    """Plus utilisé : la structure est gérée par Supabase."""
+    pass
 
 
 init_db()
 add_columns_if_missing()
+
+
+# -----------------------------------
+# Helpers avatars (download -> base64)
+# -----------------------------------
+def download_image_as_base64(url: str, timeout: float = 5.0):
+    """
+    Télécharge une image (Google, Facebook, etc.) et renvoie:
+      - base64_str : contenu encodé en base64 (sans préfixe data:)
+      - content_type : ex 'image/png'
+
+    Retourne (None, None) en cas d'erreur ou si ce n'est pas clairement une image.
+    """
+    if not url:
+        return None, None
+
+    try:
+        resp = requests.get(url, timeout=timeout)
+        resp.raise_for_status()
+    except Exception:
+        return None, None
+
+    content_type = resp.headers.get("Content-Type")
+    if not content_type or not content_type.startswith("image/"):
+        guessed, _ = guess_type(url)
+        if not guessed or not guessed.startswith("image/"):
+            return None, None
+        content_type = guessed
+
+    b64 = base64.b64encode(resp.content).decode("ascii")
+    return b64, content_type
+
 
 # ----------------------
 #  Auth / user loading
@@ -158,7 +105,7 @@ def load_user():
         SELECT username, profile_pic, bio, theme,
                primary_color, bg_color, ink_color, status
         FROM users
-        WHERE username = ?
+        WHERE username = %s
         """,
         (uname,),
     )
@@ -207,14 +154,15 @@ def inject_globals():
     else:
         status_label = status.capitalize()
 
-    # avatar_url : URL http(s) ou data:base64
+    # avatar_url : URL http(s) ou data URL base64
     avatar_url = None
     if user:
         pic = user.get("profile_pic")
         if pic:
-            if pic.startswith("http"):
+            if pic.startswith("data:"):
                 avatar_url = pic
             else:
+                # base64 brute (upload ou OAuth converti)
                 avatar_url = f"data:image/png;base64,{pic}"
 
     return {
@@ -247,12 +195,12 @@ def register():
 
     conn = get_conn()
     c = conn.cursor()
-    c.execute("SELECT 1 FROM users WHERE username = ?", (username,))
+    c.execute("SELECT 1 FROM users WHERE username = %s", (username,))
     if c.fetchone():
         conn.close()
         return "Username is already taken", 400
 
-    c.execute("SELECT 1 FROM users WHERE email = ?", (email,))
+    c.execute("SELECT 1 FROM users WHERE email = %s", (email,))
     if c.fetchone():
         conn.close()
         return "Email is already used by another account", 400
@@ -290,22 +238,24 @@ def register():
 
     hashed_password = generate_password_hash(password)
     c.execute(
-        "INSERT INTO users (username, email, password) VALUES (?, ?, ?)",
+        "INSERT INTO users (username, email, password) VALUES (%s, %s, %s)",
         (username, email, hashed_password),
     )
     conn.commit()
     conn.close()
     return redirect("/")
 
+
 # Config SMTP (exemple avec Gmail)
-app.config['MAIL_SERVER'] = 'smtp.gmail.com'
-app.config['MAIL_PORT'] = 587
-app.config['MAIL_USE_TLS'] = True
-app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME')
-app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD')
-app.config['MAIL_DEFAULT_SENDER'] = os.environ.get('MAIL_USERNAME')
+app.config["MAIL_SERVER"] = "smtp.gmail.com"
+app.config["MAIL_PORT"] = 587
+app.config["MAIL_USE_TLS"] = True
+app.config["MAIL_USERNAME"] = os.environ.get("MAIL_USERNAME")
+app.config["MAIL_PASSWORD"] = os.environ.get("MAIL_PASSWORD")
+app.config["MAIL_DEFAULT_SENDER"] = os.environ.get("MAIL_USERNAME")
 
 mail = Mail(app)
+
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -317,7 +267,7 @@ def login():
 
     conn = get_conn()
     c = conn.cursor()
-    c.execute("SELECT password FROM users WHERE username = ?", (username,))
+    c.execute("SELECT password FROM users WHERE username = %s", (username,))
     row = c.fetchone()
     conn.close()
 
@@ -325,6 +275,7 @@ def login():
         session["username"] = username
         return redirect("/home")
     return "Incorrect username or password", 401
+
 
 @app.route("/forgot", methods=["GET", "POST"])
 def forgot_password():
@@ -335,7 +286,7 @@ def forgot_password():
         c = conn.cursor()
 
         # Check if email exists
-        c.execute("SELECT username FROM users WHERE email = ?", (email,))
+        c.execute("SELECT username FROM users WHERE email = %s", (email,))
         row = c.fetchone()
 
         if not row:
@@ -343,10 +294,10 @@ def forgot_password():
             return render_template("forgot.html", error="No account found with this email")
 
         token = secrets.token_hex(32)
-        expires = (datetime.datetime.utcnow() + datetime.timedelta(minutes=15)).isoformat()
+        expires = (datetime.datetime.utcnow() + datetime.timedelta(minutes=15))
 
         c.execute(
-            "INSERT INTO password_resets (email, token, expires_at) VALUES (?, ?, ?)",
+            "INSERT INTO password_resets (email, token, expires_at) VALUES (%s, %s, %s)",
             (email, token, expires),
         )
         conn.commit()
@@ -358,7 +309,7 @@ def forgot_password():
         msg = Message(
             subject="Réinitialisation de votre mot de passe",
             recipients=[email],
-            body=f"Bonjour,\n\nPour réinitialiser votre mot de passe, cliquez sur ce lien : {reset_link}\n\nCe lien expire dans 15 minutes.\n\nCordialement,\nL'équipe Checkpoint"
+            body=f"Bonjour,\n\nPour réinitialiser votre mot de passe, cliquez sur ce lien : {reset_link}\n\nCe lien expire dans 15 minutes.\n\nCordialement,\nL'équipe Checkpoint",
         )
 
         try:
@@ -372,10 +323,11 @@ def forgot_password():
 
         return render_template(
             "forgot.html",
-            success="If an account with this email exists, the email was sent."
+            success="If an account with this email exists, the email was sent.",
         )
 
     return render_template("forgot.html")
+
 
 @app.route("/reset_password/<token>", methods=["GET", "POST"])
 def reset_password(token):
@@ -383,7 +335,7 @@ def reset_password(token):
     c = conn.cursor()
 
     c.execute(
-        "SELECT email, expires_at FROM password_resets WHERE token = ?",
+        "SELECT email, expires_at FROM password_resets WHERE token = %s",
         (token,),
     )
     row = c.fetchone()
@@ -393,7 +345,14 @@ def reset_password(token):
         return "Lien invalide", 400
 
     email, expires_at = row
-    if datetime.datetime.fromisoformat(expires_at) < datetime.datetime.utcnow():
+
+    # expires_at peut être un datetime (Postgres) ou une string (ancien schéma)
+    if isinstance(expires_at, str):
+        exp_dt = datetime.datetime.fromisoformat(expires_at)
+    else:
+        exp_dt = expires_at
+
+    if exp_dt < datetime.datetime.utcnow():
         conn.close()
         return "Lien expiré", 400
 
@@ -403,12 +362,12 @@ def reset_password(token):
 
         # Update user password
         c.execute(
-            "UPDATE users SET password = ? WHERE email = ?",
+            "UPDATE users SET password = %s WHERE email = %s",
             (hashed, email),
         )
 
         # Delete the used token
-        c.execute("DELETE FROM password_resets WHERE token = ?", (token,))
+        c.execute("DELETE FROM password_resets WHERE token = %s", (token,))
 
         conn.commit()
         conn.close()
@@ -417,17 +376,20 @@ def reset_password(token):
     conn.close()
     return render_template("reset_password.html", token=token)
 
+
 @app.route("/home")
 def home():
     if "username" not in session:
         return redirect("/")
     return render_template("home.html")
 
+
 @app.route("/schedule")
 def schedule():
     if "username" not in session:
         return redirect("/")
     return render_template("schedule.html")
+
 
 @app.route("/settings")
 def settings():
@@ -437,7 +399,7 @@ def settings():
     c = conn.cursor()
     c.execute(
         "SELECT username, email, bio, profile_pic, theme, primary_color, bg_color, ink_color "
-        "FROM users WHERE username = ?",
+        "FROM users WHERE username = %s",
         (session["username"],),
     )
     u = c.fetchone()
@@ -456,43 +418,48 @@ def settings():
     }
     return render_template("settings.html", user=user_data)
 
-@app.route('/delete_account', methods=['POST'])
-def delete_account():
-    if 'username' not in session:
-        flash('You must be logged in to delete your account.', 'error')
-        return redirect(url_for('index'))
 
-    username = session['username']
+@app.route("/delete_account", methods=["POST"])
+def delete_account():
+    if "username" not in session:
+        flash("You must be logged in to delete your account.", "error")
+        return redirect(url_for("index"))
+
+    username = session["username"]
     conn = get_conn()
     c = conn.cursor()
 
     try:
         # Supprimer l'utilisateur
-        c.execute("DELETE FROM users WHERE username = ?", (username,))
+        c.execute("DELETE FROM users WHERE username = %s", (username,))
 
         # Supprimer ses amis (les deux côtés)
-        c.execute("DELETE FROM friends WHERE user = ? OR friend = ?", (username, username))
+        c.execute("DELETE FROM friends WHERE user_name = %s OR friend = %s", (username, username))
 
         # Supprimer ses demandes d'amis
-        c.execute("DELETE FROM friend_requests WHERE from_user = ? OR to_user = ?", (username, username))
+        c.execute(
+            "DELETE FROM friend_requests WHERE from_user = %s OR to_user = %s",
+            (username, username),
+        )
 
         # Supprimer ses plannings
-        c.execute("DELETE FROM planning WHERE user = ?", (username,))
+        c.execute("DELETE FROM planning WHERE user_name = %s", (username,))
 
         conn.commit()
         conn.close()
 
         # Déconnexion
-        session.pop('username', None)
+        session.pop("username", None)
 
-        flash('Your account has been deleted.', 'success')
-        return redirect(url_for('index'))
+        flash("Your account has been deleted.", "success")
+        return redirect(url_for("index"))
 
     except Exception as e:
         conn.rollback()
         conn.close()
-        flash('An error occurred while deleting your account.', 'error')
-        return redirect(url_for('settings'))
+        flash("An error occurred while deleting your account.", "error")
+        return redirect(url_for("settings"))
+
 
 @app.route("/profile")
 def profile():
@@ -502,7 +469,7 @@ def profile():
     conn = get_conn()
     c = conn.cursor()
     c.execute(
-        "SELECT username, bio, profile_pic FROM users WHERE username = ?",
+        "SELECT username, bio, profile_pic FROM users WHERE username = %s",
         (session["username"],),
     )
     u = c.fetchone()
@@ -518,10 +485,12 @@ def profile():
     }
     return render_template("profile.html", user=user_data)
 
+
 @app.route("/logout")
 def logout():
     session.pop("username", None)
     return redirect("/")
+
 
 # ---------------------------
 # Appearance settings
@@ -535,7 +504,7 @@ def settings_appearance():
         conn = get_conn()
         c = conn.cursor()
         c.execute(
-            "SELECT theme, primary_color, bg_color, ink_color FROM users WHERE username = ?",
+            "SELECT theme, primary_color, bg_color, ink_color FROM users WHERE username = %s",
             (session["username"],),
         )
         row = c.fetchone()
@@ -560,8 +529,8 @@ def settings_appearance():
     c.execute(
         """
         UPDATE users
-        SET theme = ?, primary_color = ?, bg_color = ?, ink_color = ?
-        WHERE username = ?
+        SET theme = %s, primary_color = %s, bg_color = %s, ink_color = %s
+        WHERE username = %s
         """,
         (theme, primary_color, bg_color, ink_color, session["username"]),
     )
@@ -570,6 +539,7 @@ def settings_appearance():
 
     return redirect("/settings/appearance")
 
+
 @app.route("/update_profile", methods=["POST"])
 def update_profile():
     if "username" not in session:
@@ -577,9 +547,9 @@ def update_profile():
 
     # Champs du formulaire "My Account"
     username = request.form.get("username", "").strip()
-    email    = request.form.get("email", "").strip()
+    email = request.form.get("email", "").strip()
     password = request.form.get("password", "")  # peut être vide
-    bio      = request.form.get("bio", "").strip()
+    bio = request.form.get("bio", "").strip()
 
     # Avatar (optionnel)
     avatar_file = request.files.get("avatar")
@@ -596,7 +566,7 @@ def update_profile():
 
     # Vérifier que l'email n'est pas déjà pris par un autre compte
     c.execute(
-        "SELECT id FROM users WHERE email = ? AND username != ?",
+        "SELECT id FROM users WHERE email = %s AND username != %s",
         (email, session["username"]),
     )
     if c.fetchone():
@@ -613,6 +583,7 @@ def update_profile():
     if password:  # => l'utilisateur a saisi quelque chose
         MAX_LEN = 32
         import re
+
         pwd = password
 
         if " " in pwd:
@@ -639,7 +610,7 @@ def update_profile():
 
     # Vérifier que le nouveau username n'est pas déjà pris par quelqu'un d'autre
     c.execute(
-        "SELECT id FROM users WHERE username = ? AND username != ?",
+        "SELECT id FROM users WHERE username = %s AND username != %s",
         (username, session["username"]),
     )
     if c.fetchone():
@@ -647,19 +618,19 @@ def update_profile():
         return "Username is already taken", 400
 
     # Construction dynamique de la requête UPDATE
-    fields = ["username = ?", "email = ?", "bio = ?"]
+    fields = ["username = %s", "email = %s", "bio = %s"]
     params = [username, email, bio]
 
     if hashed_password is not None:
-        fields.append("password = ?")
+        fields.append("password = %s")
         params.append(hashed_password)
 
     if profile_pic:
-        fields.append("profile_pic = ?")
+        fields.append("profile_pic = %s")
         params.append(profile_pic)
 
     params.append(session["username"])
-    sql = f"UPDATE users SET {', '.join(fields)} WHERE username = ?"
+    sql = f"UPDATE users SET {', '.join(fields)} WHERE username = %s"
     c.execute(sql, tuple(params))
     conn.commit()
     conn.close()
@@ -668,9 +639,11 @@ def update_profile():
     session["username"] = username
     return redirect("/settings")
 
+
 # ---------------------------
 # Friends / friend requests
 # ---------------------------
+
 
 def _get_friend_context(username: str):
     """Return (friends_list, incoming_requests, outgoing_requests) for a user.
@@ -687,8 +660,8 @@ def _get_friend_context(username: str):
         SELECT u.username, u.status, u.profile_pic
         FROM friends f
         JOIN users u ON u.username = f.friend
-        WHERE f.user = ?
-        ORDER BY u.username COLLATE NOCASE
+        WHERE f.user_name = %s
+        ORDER BY LOWER(u.username)
         """,
         (username,),
     )
@@ -700,7 +673,7 @@ def _get_friend_context(username: str):
         SELECT fr.id, fr.from_user, u.profile_pic
         FROM friend_requests fr
         JOIN users u ON u.username = fr.from_user
-        WHERE fr.to_user = ? AND fr.status = 'pending'
+        WHERE fr.to_user = %s AND fr.status = 'pending'
         ORDER BY fr.created_at ASC
         """,
         (username,),
@@ -710,7 +683,7 @@ def _get_friend_context(username: str):
     # Outgoing requests
     c.execute(
         "SELECT id, to_user, status FROM friend_requests "
-        "WHERE from_user = ? ORDER BY created_at DESC",
+        "WHERE from_user = %s ORDER BY created_at DESC",
         (username,),
     )
     outgoing_rows = c.fetchall()
@@ -726,17 +699,12 @@ def _get_friend_context(username: str):
         for r in friends_rows
     ]
 
-    incoming_requests = [
-        {"id": r[0], "from_user": r[1], "profile_pic": r[2]}
-        for r in incoming_rows
-    ]
+    incoming_requests = [{"id": r[0], "from_user": r[1], "profile_pic": r[2]} for r in incoming_rows]
 
-    outgoing_requests = [
-        {"id": r[0], "to_user": r[1], "status": r[2]}
-        for r in outgoing_rows
-    ]
+    outgoing_requests = [{"id": r[0], "to_user": r[1], "status": r[2]} for r in outgoing_rows]
 
     return friends_list, incoming_requests, outgoing_requests
+
 
 @app.route("/friends")
 def friends():
@@ -758,6 +726,7 @@ def friends():
         view=view,
     )
 
+
 @app.route("/friends/add")
 def friends_add():
     if "username" not in session:
@@ -772,6 +741,7 @@ def friends_add():
         incoming_requests=incoming_requests,
         outgoing_requests=outgoing_requests,
     )
+
 
 @app.route("/add_friend", methods=["POST"])
 def add_friend():
@@ -794,7 +764,7 @@ def add_friend():
     c = conn.cursor()
 
     # Check that the user exists
-    c.execute("SELECT 1 FROM users WHERE username = ?", (friend_name,))
+    c.execute("SELECT 1 FROM users WHERE username = %s", (friend_name,))
     if not c.fetchone():
         conn.close()
         flash("This user does not exist.", "error")
@@ -802,7 +772,7 @@ def add_friend():
 
     # Already friends?
     c.execute(
-        "SELECT 1 FROM friends WHERE user = ? AND friend = ?",
+        "SELECT 1 FROM friends WHERE user_name = %s AND friend = %s",
         (current, friend_name),
     )
     if c.fetchone():
@@ -814,7 +784,7 @@ def add_friend():
     c.execute(
         """
         SELECT status FROM friend_requests
-        WHERE from_user = ? AND to_user = ?
+        WHERE from_user = %s AND to_user = %s
         ORDER BY id DESC LIMIT 1
         """,
         (current, friend_name),
@@ -829,7 +799,7 @@ def add_friend():
     c.execute(
         """
         SELECT id, status FROM friend_requests
-        WHERE from_user = ? AND to_user = ?
+        WHERE from_user = %s AND to_user = %s
         ORDER BY id DESC LIMIT 1
         """,
         (friend_name, current),
@@ -847,7 +817,7 @@ def add_friend():
     c.execute(
         """
         INSERT INTO friend_requests (from_user, to_user, status)
-        VALUES (?, ?, 'pending')
+        VALUES (%s, %s, 'pending')
         ON CONFLICT(from_user, to_user)
         DO UPDATE SET status = 'pending', created_at = CURRENT_TIMESTAMP
         """,
@@ -858,6 +828,7 @@ def add_friend():
     conn.close()
     flash(f"Friend request sent to {friend_name}.", "success")
     return redirect("/friends/add")
+
 
 @app.route("/friend_requests/<int:req_id>/accept", methods=["POST"])
 def accept_friend_request(req_id):
@@ -872,7 +843,7 @@ def accept_friend_request(req_id):
 
     # Fetch the request
     c.execute(
-        "SELECT from_user, to_user, status FROM friend_requests WHERE id = ?",
+        "SELECT from_user, to_user, status FROM friend_requests WHERE id = %s",
         (req_id,),
     )
     row = c.fetchone()
@@ -889,23 +860,30 @@ def accept_friend_request(req_id):
 
     # Mark as accepted
     c.execute(
-        "UPDATE friend_requests SET status = 'accepted' WHERE id = ?",
+        "UPDATE friend_requests SET status = 'accepted' WHERE id = %s",
         (req_id,),
     )
 
     # Create friendship links in both directions
     c.execute(
-        "INSERT OR IGNORE INTO friends (user, friend) VALUES (?, ?)",
+        """
+        INSERT INTO friends (user_name, friend) VALUES (%s, %s)
+        ON CONFLICT(user_name, friend) DO NOTHING
+        """,
         (from_user, to_user),
     )
     c.execute(
-        "INSERT OR IGNORE INTO friends (user, friend) VALUES (?, ?)",
+        """
+        INSERT INTO friends (user_name, friend) VALUES (%s, %s)
+        ON CONFLICT(user_name, friend) DO NOTHING
+        """,
         (to_user, from_user),
     )
 
     conn.commit()
     conn.close()
     return redirect("/friends")
+
 
 @app.route("/remove_friend/<friend>", methods=["POST"])
 def remove_friend(friend):
@@ -919,14 +897,15 @@ def remove_friend(friend):
     c = conn.cursor()
 
     # Delete the relationship in both directions
-    c.execute("DELETE FROM friends WHERE user = ? AND friend = ?", (current, friend))
-    c.execute("DELETE FROM friends WHERE user = ? AND friend = ?", (friend, current))
+    c.execute("DELETE FROM friends WHERE user_name = %s AND friend = %s", (current, friend))
+    c.execute("DELETE FROM friends WHERE user_name = %s AND friend = %s", (friend, current))
 
     conn.commit()
     conn.close()
 
     # No flash, just go back to the friends list (All view)
     return redirect("/friends?view=all")
+
 
 # ---------------------------
 # Persistent status (profile panel)
@@ -951,7 +930,7 @@ def set_status():
     conn = get_conn()
     c = conn.cursor()
     c.execute(
-        "UPDATE users SET status = ? WHERE username = ?",
+        "UPDATE users SET status = %s WHERE username = %s",
         (new_status, session["username"]),
     )
     conn.commit()
@@ -959,6 +938,7 @@ def set_status():
 
     session["status"] = new_status
     return {"ok": True, "status": new_status}
+
 
 oauth = OAuth(app)
 
@@ -974,14 +954,15 @@ oauth.register(
 
 # Facebook
 oauth.register(
-    name='facebook',
+    name="facebook",
     client_id=os.environ.get("FACEBOOK_CLIENT_ID"),
     client_secret=os.environ.get("FACEBOOK_CLIENT_SECRET"),
-    access_token_url='https://graph.facebook.com/v10.0/oauth/access_token',
-    authorize_url='https://www.facebook.com/v10.0/dialog/oauth',
-    api_base_url='https://graph.facebook.com/',
-    client_kwargs={'scope': 'email'},
+    access_token_url="https://graph.facebook.com/v10.0/oauth/access_token",
+    authorize_url="https://www.facebook.com/v10.0/dialog/oauth",
+    api_base_url="https://graph.facebook.com/",
+    client_kwargs={"scope": "email"},
 )
+
 
 # --- OAuth: start auth redirects ---
 @app.route("/auth/google")
@@ -989,6 +970,7 @@ def auth_google():
     redirect_uri = url_for("auth_google_callback", _external=True)
     print("Redirect URI =", redirect_uri)  # debug
     return oauth.google.authorize_redirect(redirect_uri)
+
 
 @app.route("/auth/google/callback")
 def auth_google_callback():
@@ -1003,8 +985,13 @@ def auth_google_callback():
     userinfo = resp.json()
 
     email = userinfo.get("email")
-    profile_pic_google = userinfo.get("picture")
+    google_pic_url = userinfo.get("picture")
     base_username = (email or "").split("@")[0]
+
+    # Télécharger / convertir l'image de Google en base64
+    google_pic_b64 = None
+    if google_pic_url:
+        google_pic_b64, _ = download_image_as_base64(google_pic_url)
 
     if not email:
         flash("Impossible de récupérer l'email depuis Google.", "error")
@@ -1015,7 +1002,7 @@ def auth_google_callback():
 
     # 1) On cherche l'utilisateur EXISTANT par email
     c.execute(
-        "SELECT id, username, profile_pic FROM users WHERE email = ?",
+        "SELECT id, username, profile_pic FROM users WHERE email = %s",
         (email,),
     )
     row = c.fetchone()
@@ -1025,15 +1012,15 @@ def auth_google_callback():
         username = base_username
         suffix = 1
         while True:
-            c.execute("SELECT 1 FROM users WHERE username = ?", (username,))
+            c.execute("SELECT 1 FROM users WHERE username = %s", (username,))
             if not c.fetchone():
                 break
             username = f"{base_username}{suffix}"
             suffix += 1
 
         c.execute(
-            "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
-            (username, email, profile_pic_google),
+            "INSERT INTO users (username, email, profile_pic) VALUES (%s, %s, %s)",
+            (username, email, google_pic_b64),
         )
         conn.commit()
         session["username"] = username
@@ -1043,10 +1030,10 @@ def auth_google_callback():
         # 3) Utilisateur déjà existant :
         #    - on garde SON username actuel (db_username)
         #    - on NE REMPLACE la photo QUE s'il n'en a pas encore
-        if not db_profile_pic and profile_pic_google:
+        if not db_profile_pic and google_pic_b64:
             c.execute(
-                "UPDATE users SET profile_pic = ? WHERE id = ?",
-                (profile_pic_google, user_id),
+                "UPDATE users SET profile_pic = %s WHERE id = %s",
+                (google_pic_b64, user_id),
             )
             conn.commit()
 
@@ -1061,13 +1048,12 @@ def auth_facebook():
     redirect_uri = url_for("auth_facebook_callback", _external=True)
     return oauth.facebook.authorize_redirect(redirect_uri)
 
+
 @app.route("/auth/facebook/callback")
 def auth_facebook_callback():
     token = oauth.facebook.authorize_access_token()
     # get user info — request email and picture
-    resp = oauth.facebook.get(
-        "me?fields=id,name,email,picture.type(large)"
-    )
+    resp = oauth.facebook.get("me?fields=id,name,email,picture.type(large)")
     userinfo = resp.json()
     email = userinfo.get("email")
     name = userinfo.get("name", "")
@@ -1076,31 +1062,37 @@ def auth_facebook_callback():
     # username par défaut à partir de l'email ou du nom/ID
     default_username = (email or name or fb_id or "user").split("@")[0].replace(" ", "_")
 
-    profile_pic = None
+    # Récupération de l'URL de la photo Facebook
+    profile_pic_url = None
     pic = userinfo.get("picture")
     if pic and isinstance(pic, dict):
         data = pic.get("data")
         if data:
-            profile_pic = data.get("url")
+            profile_pic_url = data.get("url")
+
+    # Télécharger / convertir l'image Facebook en base64
+    profile_pic_b64 = None
+    if profile_pic_url:
+        profile_pic_b64, _ = download_image_as_base64(profile_pic_url)
 
     conn = get_conn()
     c = conn.cursor()
 
     # Comme pour Google : priorité à l'email si présent
     if email:
-        c.execute("SELECT id, username FROM users WHERE email = ?", (email,))
+        c.execute("SELECT id, username FROM users WHERE email = %s", (email,))
         row = c.fetchone()
     else:
         # Pas d'email → on essaie via username par défaut
-        c.execute("SELECT id, username FROM users WHERE username = ?", (default_username,))
+        c.execute("SELECT id, username FROM users WHERE username = %s", (default_username,))
         row = c.fetchone()
 
     if row:
         user_id, db_username = row
-        if profile_pic:
+        if profile_pic_b64:
             c.execute(
-                "UPDATE users SET profile_pic = ? WHERE id = ?",
-                (profile_pic, user_id),
+                "UPDATE users SET profile_pic = %s WHERE id = %s",
+                (profile_pic_b64, user_id),
             )
             conn.commit()
         conn.close()
@@ -1113,7 +1105,7 @@ def auth_facebook_callback():
     candidate = base_username
     suffix = 1
     while True:
-        c.execute("SELECT 1 FROM users WHERE username = ?", (candidate,))
+        c.execute("SELECT 1 FROM users WHERE username = %s", (candidate,))
         if not c.fetchone():
             break
         suffix += 1
@@ -1122,8 +1114,8 @@ def auth_facebook_callback():
     username = candidate
 
     c.execute(
-        "INSERT INTO users (username, email, profile_pic) VALUES (?, ?, ?)",
-        (username, email, profile_pic),
+        "INSERT INTO users (username, email, profile_pic) VALUES (%s, %s, %s)",
+        (username, email, profile_pic_b64),
     )
     conn.commit()
     conn.close()
@@ -1135,6 +1127,7 @@ def auth_facebook_callback():
 # ---------------------------
 # API PLANNING (Schedule)
 # ---------------------------
+
 
 @app.route("/api/planning", methods=["GET"])
 def api_get_planning():
@@ -1150,12 +1143,15 @@ def api_get_planning():
     conn = get_conn()
     c = conn.cursor()
 
-    c.execute("""
+    c.execute(
+        """
         SELECT cell_id, content, state
         FROM planning
-        WHERE user = ? AND week = ?
+        WHERE user_name = %s AND week = %s
         ORDER BY cell_id ASC
-    """, (username, week))
+        """,
+        (username, week),
+    )
 
     rows = c.fetchall()
     conn.close()
@@ -1187,15 +1183,18 @@ def api_save_planning():
         content = it["content"]
         state = it["state"]
 
-        c.execute("""
-            INSERT INTO planning (user, cell_id, content, state, week)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(user, cell_id, week)
+        c.execute(
+            """
+            INSERT INTO planning (user_name, cell_id, content, state, week)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT(user_name, cell_id, week)
             DO UPDATE SET
-                content = excluded.content,
-                state = excluded.state,
+                content = EXCLUDED.content,
+                state = EXCLUDED.state,
                 updated_at = CURRENT_TIMESTAMP
-        """, (username, cell_id, content, state, week))
+            """,
+            (username, cell_id, content, state, week),
+        )
 
     conn.commit()
     conn.close()
