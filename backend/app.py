@@ -784,6 +784,69 @@ def friends_add():
         outgoing_requests=outgoing_requests,
     )
 
+@app.route("/friends/<friend_username>/planning")
+def friend_planning(friend_username):
+    if "username" not in session:
+        return redirect("/")
+
+    current = session["username"]
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # 1) Vérifier que l'ami existe
+    c.execute(
+        "SELECT username, profile_pic FROM users WHERE username = %s",
+        (friend_username,),
+    )
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return redirect("/friends")
+
+    raw_pic = row[1]
+    friend_avatar_url = None
+    if raw_pic:
+        if isinstance(raw_pic, str) and raw_pic.startswith("data:"):
+            friend_avatar_url = raw_pic
+        else:
+            friend_avatar_url = f"data:image/png;base64,{raw_pic}"
+
+    friend = {
+        "username": row[0],
+    }
+
+    # 2) Vérifier que c'est bien ton ami
+    c.execute(
+        "SELECT 1 FROM friends WHERE user_name = %s AND friend = %s",
+        (current, friend_username),
+    )
+    if not c.fetchone():
+        conn.close()
+        return redirect("/friends")
+
+    conn.close()
+
+    # 3) Semaine courante + suivante (inchangé)
+    today = datetime.date.today()
+    monday1 = today - datetime.timedelta(days=today.weekday())
+    monday2 = monday1 + datetime.timedelta(days=7)
+
+    week1_key = monday1.isoformat()
+    week2_key = monday2.isoformat()
+
+    first_week = [{"date": monday1 + datetime.timedelta(days=i)} for i in range(7)]
+    second_week = [{"date": monday2 + datetime.timedelta(days=i)} for i in range(7)]
+
+    return render_template(
+        "friend_planning.html",
+        friend=friend,
+        friend_avatar_url=friend_avatar_url,   # <--- IMPORTANT
+        first_week=first_week,
+        second_week=second_week,
+        week1_key=week1_key,
+        week2_key=week2_key,
+    )
 
 @app.route("/add_friend", methods=["POST"])
 def add_friend():
@@ -1170,13 +1233,58 @@ def auth_facebook_callback():
 # API PLANNING (Schedule)
 # ---------------------------
 
-
 @app.route("/api/planning", methods=["GET"])
 def api_get_planning():
     if "username" not in session:
         return {"error": "unauthenticated"}, 401
 
-    username = session["username"]
+    current_user = session["username"]
+    week = request.args.get("week")
+    target_user = request.args.get("user") or current_user  # <- ami ou soi-même
+
+    if not week:
+        return {"error": "missing week"}, 400
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # Si on demande le planning de quelqu'un d'autre → vérifier que c'est un ami
+    if target_user != current_user:
+        c.execute(
+            "SELECT 1 FROM friends WHERE user_name = %s AND friend = %s",
+            (current_user, target_user),
+        )
+        if not c.fetchone():
+            conn.close()
+            return {"error": "not_friends"}, 403
+
+    c.execute(
+        """
+        SELECT cell_id, content, state
+        FROM planning
+        WHERE user_name = %s AND week = %s
+        ORDER BY cell_id ASC
+        """,
+        (target_user, week),
+    )
+    rows = c.fetchall()
+    conn.close()
+
+    items = [{"cell_id": r[0], "content": r[1] or "", "state": r[2]} for r in rows]
+    return {"items": items}, 200
+
+
+@app.route("/api/planning/user/<username>", methods=["GET"])
+def api_get_planning_for_user(username):
+    """
+    Récupère le planning d'un utilisateur donné (lecture seule),
+    pour une semaine précise.
+    Utilisé pour consulter le planning d'un ami.
+    """
+    if "username" not in session:
+        return {"error": "unauthenticated"}, 401
+
+    current = session["username"]
     week = request.args.get("week")
 
     if not week:
@@ -1185,6 +1293,23 @@ def api_get_planning():
     conn = get_conn()
     c = conn.cursor()
 
+    # Vérifier que le user existe
+    c.execute("SELECT 1 FROM users WHERE username = %s", (username,))
+    if not c.fetchone():
+        conn.close()
+        return {"error": "user_not_found"}, 404
+
+    # Optionnel : vérifier la relation d'amitié
+    if username != current:
+        c.execute(
+            "SELECT 1 FROM friends WHERE user_name = %s AND friend = %s",
+            (current, username),
+        )
+        if not c.fetchone():
+            conn.close()
+            return {"error": "not_friends"}, 403
+
+    # Récupérer le planning de CET utilisateur pour CETTE semaine
     c.execute(
         """
         SELECT cell_id, content, state
@@ -1194,13 +1319,14 @@ def api_get_planning():
         """,
         (username, week),
     )
-
     rows = c.fetchall()
     conn.close()
 
     items = [{"cell_id": r[0], "content": r[1] or "", "state": r[2]} for r in rows]
 
     return {"items": items}, 200
+
+
 
 
 @app.route("/api/planning", methods=["POST"])
