@@ -1,4 +1,9 @@
+// static/script_friends.js
+
 document.addEventListener('DOMContentLoaded', function () {
+    // ===============================
+    // 1) Modal "Delete friend"
+    // ===============================
     const deleteButtons = document.querySelectorAll('.delete-friend-btn');
     const backdrop = document.getElementById('deleteModalBackdrop');
     const modal = document.getElementById('deleteFriendModal');
@@ -7,6 +12,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const cancelBtn = document.getElementById('cancelDeleteBtn');
 
     function openDeleteModal(friendName, actionUrl) {
+        if (!modal || !backdrop) return;
+
         friendNameSpan.textContent = friendName;
         deleteForm.setAttribute('action', actionUrl);
 
@@ -16,6 +23,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function closeDeleteModal() {
+        if (!modal || !backdrop) return;
+
         backdrop.hidden = true;
         modal.hidden = true;
         document.body.classList.remove("modal-open");
@@ -31,10 +40,31 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    cancelBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        closeDeleteModal();
-    });
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            closeDeleteModal();
+        });
+    }
 
-    backdrop.addEventListener('click', closeDeleteModal);
+    if (backdrop) {
+        backdrop.addEventListener('click', closeDeleteModal);
+    }
+
+    // ===============================
+    // 2) Barre de recherche DM
+    // ===============================
+    const dmSearchInput = document.getElementById('dmSearchInput');
+    if (dmSearchInput) {
+        const dmItems = Array.from(document.querySelectorAll('.dm-list .dm-item'));
+
+        dmSearchInput.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+
+            dmItems.forEach(li => {
+                const name = (li.dataset.name || '').toLowerCase();
+                li.style.display = (!q || name.includes(q)) ? '' : 'none';
+            });
+        });
+    }
 });

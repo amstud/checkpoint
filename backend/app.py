@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, session, g, flash, url_for
+from flask import Flask, render_template, request, redirect, session, g, flash, url_for, abort
 import requests
 from mimetypes import guess_type
 import os
@@ -12,6 +12,7 @@ import secrets
 import datetime
 from dotenv import load_dotenv
 import psycopg2
+
 
 # --- Dirs ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # .../backend
@@ -639,6 +640,47 @@ def update_profile():
     session["username"] = username
     return redirect("/settings")
 
+@app.route("/messages/<username>")
+def messages(username):
+    # Vérifier que l'utilisateur est connecté
+    if "username" not in session:
+        return redirect("/")
+
+    current = session["username"]
+
+    # Récupérer les infos de l'ami ciblé
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute(
+        "SELECT username, profile_pic, status FROM users WHERE username = %s",
+        (username,),
+    )
+    row = c.fetchone()
+    conn.close()
+
+    if not row:
+        abort(404)
+
+    friend = {
+        "username": row[0],
+        "profile_pic": row[1],
+        "status": (row[2] or "online").lower(),
+    }
+
+    # Récupérer la liste d'amis pour la sidebar DM
+    friends_list, incoming_requests, outgoing_requests = _get_friend_context(current)
+
+    # TODO : à remplacer plus tard par les vrais messages
+    messages_list = []
+
+    return render_template(
+        "messages.html",
+        friend=friend,
+        friends=friends_list,
+        incoming_requests=incoming_requests,
+        outgoing_requests=outgoing_requests,
+        messages=messages_list,
+    )
 
 # ---------------------------
 # Friends / friend requests

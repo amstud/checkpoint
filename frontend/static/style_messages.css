@@ -1,0 +1,410 @@
+/* ===============================
+   MESSAGES PAGE - MAIN COLUMN
+   =============================== */
+
+/* Colonne principale de la messagerie */
+.messages-main {
+    display: flex;
+    flex-direction: column;
+    height: 100%;            /* prend toute la hauteur de la zone content */
+    min-height: 0;           /* important pour que le flex + scroll marche bien */
+    padding: 18px 22px 18px;
+}
+
+/* ===============================
+   HEADER DE CONVERSATION
+   =============================== */
+
+.messages-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    margin-bottom: 8px;
+}
+
+.messages-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Avatar du destinataire (en haut à gauche) */
+.conv-avatar-wrap {
+    position: relative;
+    width: 36px;
+    height: 36px;
+}
+
+.conv-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    object-fit: cover;
+    background: var(--panel-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-high);
+    font-weight: 600;
+    font-size: 18px;
+    border: 1px solid rgba(0,0,0,0.45);
+}
+
+/* Dot de statut sur l’avatar header */
+.conv-status-dot {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    border: 2px solid var(--container-bg, #121212);
+}
+
+.conv-status-dot.dot-online    { background: #3BA55D; }
+.conv-status-dot.dot-idle      { background: #FAA81A; }
+.conv-status-dot.dot-dnd       { background: #ED4245; }
+.conv-status-dot.dot-invisible { background: #747F8D; }
+
+.messages-header-meta {
+    display: flex;
+    flex-direction: column;
+}
+
+.messages-header-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-high);
+}
+
+.messages-header-sub {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+/* Petite barre d’actions à droite (ici seulement les 3 points) */
+.messages-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.messages-header-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.messages-header-btn:hover {
+    background: var(--panel-2);
+    color: var(--text-high);
+}
+
+/* ===============================
+   CORPS DE CONVERSATION
+   =============================== */
+
+/* Section qui contient la zone scroll + garde de la place pour l’input */
+.messages-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;     /* pour que .messages-scroll puisse scroller correctement */
+}
+
+/* Liste des messages (zone qui scrolle) */
+.messages-scroll {
+    flex: 1;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+}
+
+/* Scrollbar discrète */
+.messages-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+.messages-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.messages-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.14);
+    border-radius: 999px;
+}
+
+/* Un groupe de messages (par ex. par auteur) */
+.message-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 2px 0;
+}
+
+/* Messages de l'ami (à gauche) */
+.message-row.them {
+    justify-content: flex-start;
+}
+
+/* Messages de l'utilisateur courant (bulle à droite) */
+.message-row.me {
+    justify-content: flex-end;
+}
+
+/* Avatar dans le flux */
+.message-avatar-wrap {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+}
+
+.message-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    object-fit: cover;
+    background: var(--panel-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-high);
+    font-weight: 600;
+    font-size: 14px;
+    border: 1px solid rgba(0,0,0,0.45);
+}
+
+/* On masque l’avatar pour nos propres messages (style Discord) */
+.message-row.me .message-avatar-wrap {
+    display: none;
+}
+
+/* Conteneur texte (meta + bulle) */
+.message-content {
+    max-width: 68%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Ligne pseudo + heure */
+.message-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 2px;
+}
+
+.message-author {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-high);
+}
+
+.message-time {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* Bulle de message */
+.message-bubble {
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: var(--panel);
+    color: var(--text-high);
+    font-size: 14px;
+    line-height: 1.4;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    word-break: break-word;
+}
+
+/* Arrondis façon bulle de chat */
+.message-row.them .message-bubble {
+    border-bottom-left-radius: 4px;
+}
+
+.message-row.me .message-bubble {
+    background: var(--primary-color);
+    color: var(--primary-ink);
+    border-bottom-right-radius: 4px;
+    border-bottom-left-radius: 14px;
+}
+
+/* Messages système (info, date, etc.) */
+.message-system {
+    align-self: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.06);
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+/* ===============================
+   BARRE DE SAISIE
+   =============================== */
+
+/* Wrapper du footer pour bien le coller en bas */
+.messages-input {
+    margin-top: 10px;
+}
+
+/* La barre elle-même */
+.message-input-bar {
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.05);          /* moins noir */
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    backdrop-filter: blur(4px);
+}
+
+/* Zone de texte (input ou textarea) */
+.message-input-field {
+    order: 1;
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-high);
+    font-size: 15px;
+    resize: none;
+    max-height: 88px; /* pour éviter les textarea géants */
+}
+
+.message-input-field::placeholder {
+    color: rgba(255,255,255,0.45);
+}
+
+.message-input-field:focus {
+    outline: none;
+}
+
+/* Bouton emoji à droite du champ */
+.message-input-icon-btn {
+    order: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.message-input-icon-btn:hover {
+    background: rgba(255,255,255,0.07);
+    color: var(--text-high);
+    border-color: rgba(255,255,255,0.16);
+}
+
+/* Bouton envoyer : noir + halo jaune */
+.message-send-btn {
+    order: 3;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+
+    background: rgba(0,0,0,0.75);                       /* fond noir */
+    border: 1px solid rgba(255,255,255,0.10);
+    color: var(--primary-color);                         /* icône jaune */
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+
+    box-shadow:
+        0 0 8px rgba(255,212,0,0.35),
+        0 0 16px rgba(255,212,0,0.18);                   /* halo jaune */
+    transition: background 0.15s ease,
+                transform 0.08s ease,
+                box-shadow 0.15s ease,
+                border-color 0.15s ease;
+}
+
+.message-send-btn i {
+    font-size: 15px;
+}
+
+.message-send-btn:hover {
+    background: rgba(255,212,0,0.08);                    /* léger voile jaune */
+    border-color: rgba(255,212,0,0.5);
+    transform: translateY(-2px);
+    box-shadow:
+        0 0 10px rgba(255,212,0,0.55),
+        0 0 20px rgba(255,212,0,0.40);
+}
+
+.message-send-btn:active {
+    transform: translateY(0);
+    box-shadow:
+        0 0 6px rgba(255,212,0,0.30),
+        0 0 12px rgba(255,212,0,0.20);
+}
+
+/* Bouton + pour upload */
+.message-plus-btn {
+    order: 0;  /* Toujours à gauche */
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    color: rgba(255,255,255,0.60);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.message-plus-btn:hover {
+    background: rgba(255,255,255,0.10);
+    border-color: rgba(255,255,255,0.20);
+    color: var(--text-high);
+}
+
+.message-plus-btn i {
+    font-size: 16px;
+}
+
+
+/* ===============================
+   RESPONSIVE
+   =============================== */
+
+@media (max-width: 1024px) {
+    .messages-main {
+        padding-inline: 14px;
+    }
+}
+
+@media (max-width: 900px) {
+    .messages-main {
+        padding-inline: 10px;
+        padding-top: 14px;
+    }
+}

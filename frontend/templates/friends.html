@@ -13,14 +13,10 @@
 </head>
 
 <body>
-{# Status + label injectés par inject_globals, avec fallback #}
 {% set _status = _status or 'online' %}
 {% set _status_label = _status_label or 'Online' %}
 
-{# Current view: 'online' (default) or 'all' #}
 {% set current_view = view or 'online' %}
-
-{# Sub-list: only online friends #}
 {% set online_friends = friends | selectattr('status', 'equalto', 'online') | list %}
 
 <div class="container">
@@ -55,7 +51,7 @@
             </ul>
         </nav>
 
-        <!-- Mini profile (même structure que home.html) -->
+        <!-- Mini profile -->
         <button class="me-button status-{{ _status }}" id="openProfile" type="button" aria-haspopup="dialog"
                 aria-controls="profilePanel">
 
@@ -81,6 +77,22 @@
 
     <!-- Sidebar "DM / friends" -->
     <aside class="dm-sidebar">
+
+        <!-- Top : Friends pill + search -->
+        <div class="dm-top">
+            <a href="{{ url_for('friends') }}" class="dm-top-friends-link">
+                <i class="fa-solid fa-user-group"></i>
+                <span>Friends</span>
+            </a>
+
+            <div class="dm-search-wrap">
+                <input type="text"
+                       id="dmSearchInput"
+                       class="dm-search-input"
+                       placeholder="Search or start a conversation">
+            </div>
+        </div>
+
         <div class="dm-section-title">Direct Messages</div>
 
         <ul class="dm-list">
@@ -88,37 +100,38 @@
             {% for f in friends %}
             {% set f_status = (f.status or 'invisible')|lower %}
             {% set dot_class =
-            'dot-online' if f_status=='online' else
-            'dot-idle' if f_status=='idle' else
-            'dot-dnd' if f_status=='dnd' else
-            'dot-invisible'
+                'dot-online' if f_status=='online' else
+                'dot-idle' if f_status=='idle' else
+                'dot-dnd' if f_status=='dnd' else
+                'dot-invisible'
             %}
             {% set status_label =
-            'Online' if f_status=='online' else
-            'Idle' if f_status=='idle' else
-            'Do Not Disturb' if f_status=='dnd' else
-            'Invisible'
+                'Online' if f_status=='online' else
+                'Idle' if f_status=='idle' else
+                'Do Not Disturb' if f_status=='dnd' else
+                'Invisible'
             %}
 
-            <li class="dm-item">
-                <div class="dm-avatar-wrap">
-                    {% if f.profile_pic %}
-                    {% if f.profile_pic[:4] == 'http' %}
-                    <img class="dm-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
-                    {% else %}
-                    <img class="dm-avatar" src="data:image/png;base64,{{ f.profile_pic }}" alt="{{ f.username }}">
-                    {% endif %}
-                    {% else %}
-                    <div class="dm-avatar">{{ f.username[:1]|upper }}</div>
-                    {% endif %}
-                    <span class="dm-status-dot {{ dot_class }}"></span>
-                </div>
+            <li class="dm-item" data-name="{{ f.username|lower }}">
+                <a href="{{ url_for('messages', username=f.username) }}" class="dm-item-link">
+                    <div class="dm-avatar-wrap">
+                        {% if f.profile_pic %}
+                            {% if f.profile_pic[:4] == 'http' %}
+                            <img class="dm-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                            {% else %}
+                            <img class="dm-avatar" src="data:image/png;base64,{{ f.profile_pic }}" alt="{{ f.username }}">
+                            {% endif %}
+                        {% else %}
+                            <div class="dm-avatar">{{ f.username[:1]|upper }}</div>
+                        {% endif %}
+                        <span class="dm-status-dot {{ dot_class }}"></span>
+                    </div>
 
-                <!-- TEXTE DU DM (nom + statut) -->
-                <div class="dm-meta">
-                    <div class="dm-name">{{ f.username }}</div>
-                    <div class="dm-sub">{{ status_label }}</div>
-                </div>
+                    <div class="dm-meta">
+                        <div class="dm-name">{{ f.username }}</div>
+                        <div class="dm-sub">{{ status_label }}</div>
+                    </div>
+                </a>
             </li>
             {% endfor %}
             {% else %}
@@ -160,12 +173,12 @@
                 <li class="friend-requests-item">
                     <div class="friend-requests-from">
                         {% if r.profile_pic %}
-                        {% if r.profile_pic[:4] == 'http' %}
-                        <img class="friend-request-avatar" src="{{ r.profile_pic }}" alt="{{ r.from_user }}">
-                        {% else %}
-                        <img class="friend-request-avatar" src="data:image/png;base64,{{ r.profile_pic }}"
-                             alt="{{ r.from_user }}">
-                        {% endif %}
+                            {% if r.profile_pic[:4] == 'http' %}
+                            <img class="friend-request-avatar" src="{{ r.profile_pic }}" alt="{{ r.from_user }}">
+                            {% else %}
+                            <img class="friend-request-avatar" src="data:image/png;base64,{{ r.profile_pic }}"
+                                 alt="{{ r.from_user }}">
+                            {% endif %}
                         {% else %}
                         <div class="friend-request-avatar initials">
                             {{ r.from_user[:1]|upper }}
@@ -197,163 +210,161 @@
         <!-- Main friends list -->
         <div class="friends-list">
             {% if current_view == 'online' %}
-            {% if online_friends %}
-            <ul>
-                {% for f in online_friends %}
-                {% set f_status = (f.status or 'online')|lower %}
-                {% set dot_class =
-                'dot-online' if f_status=='online' else
-                'dot-idle' if f_status=='idle' else
-                'dot-dnd' if f_status=='dnd' else
-                'dot-invisible'
-                %}
-                {% set status_label =
-                'Online' if f_status=='online' else
-                'Idle' if f_status=='idle' else
-                'Do Not Disturb' if f_status=='dnd' else
-                'Invisible'
-                %}
-                <li class="friend-row">
-                    <div class="friend-left">
-                        <div class="friend-avatar-wrap">
-                            {% if f.profile_pic %}
-                            {% if f.profile_pic[:4] == 'http' %}
-                            <img class="friend-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
-                            {% else %}
-                            <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
-                                 alt="{{ f.username }}">
-                            {% endif %}
-                            {% else %}
-                            <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
-                            {% endif %}
+                {% if online_friends %}
+                <ul>
+                    {% for f in online_friends %}
+                    {% set f_status = (f.status or 'online')|lower %}
+                    {% set dot_class =
+                        'dot-online' if f_status=='online' else
+                        'dot-idle' if f_status=='idle' else
+                        'dot-dnd' if f_status=='dnd' else
+                        'dot-invisible'
+                    %}
+                    {% set status_label =
+                        'Online' if f_status=='online' else
+                        'Idle' if f_status=='idle' else
+                        'Do Not Disturb' if f_status=='dnd' else
+                        'Invisible'
+                    %}
+                    <li class="friend-row">
+                        <div class="friend-left">
+                            <div class="friend-avatar-wrap">
+                                {% if f.profile_pic %}
+                                    {% if f.profile_pic[:4] == 'http' %}
+                                    <img class="friend-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                                    {% else %}
+                                    <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
+                                         alt="{{ f.username }}">
+                                    {% endif %}
+                                {% else %}
+                                <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
+                                {% endif %}
 
-                            <span class="friend-status-dot {{ dot_class }}"></span>
-                        </div>
-                        <div class="friend-meta">
-                            <div class="friend-name">{{ f.username }}</div>
-                            <div class="friend-status">{{ status_label }}</div>
-                        </div>
-                    </div>
-
-                    <div class="friend-actions">
-                        <!-- Bouton message (inchangé) -->
-                        <button type="button" class="friend-icon-btn" title="Message">
-                            <i class="fa-regular fa-comment"></i>
-                        </button>
-
-                        <!-- Bouton supprimer (inchangé) -->
-                        <form action="/remove_friend/{{ f.username }}" method="POST">
-                            <button type="submit" class="friend-icon-btn remove-icon-btn delete-friend-btn"
-                                    data-friend="{{ f.username }}" title="Remove friend">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </form>
-
-                        <!-- Nouveau : menu "3 petits points" -->
-                        <div class="friend-menu">
-                            <button type="button" class="friend-icon-btn friend-menu-toggle" title="More actions">
-                                <i class="fa-solid fa-ellipsis-vertical"></i>
-                            </button>
-
-                            <div class="friend-menu-dropdown hidden" data-friend-username="{{ f.username }}">
-                                <button type="button" class="friend-menu-item view-planning-btn">
-                                    <i class="fa-solid fa-calendar-days"></i>
-                                    <span>Consulter planning</span>
-                                </button>
+                                <span class="friend-status-dot {{ dot_class }}"></span>
+                            </div>
+                            <div class="friend-meta">
+                                <div class="friend-name">{{ f.username }}</div>
+                                <div class="friend-status">{{ status_label }}</div>
                             </div>
                         </div>
-                    </div>
 
-                </li>
-                {% endfor %}
-            </ul>
-            {% else %}
-            <p class="no-friends">
-                No friends online right now. You can add some using the <strong>Add Friend</strong> tab.
-            </p>
-            {% endif %}
-            {% else %}
-            {% if friends %}
-            <ul>
-                {% for f in friends %}
-                {% set f_status = (f.status or 'online')|lower %}
-                {% set dot_class =
-                'dot-online' if f_status=='online' else
-                'dot-idle' if f_status=='idle' else
-                'dot-dnd' if f_status=='dnd' else
-                'dot-invisible'
-                %}
-                {% set status_label =
-                'Online' if f_status=='online' else
-                'Idle' if f_status=='idle' else
-                'Do Not Disturb' if f_status=='dnd' else
-                'Invisible'
-                %}
-                <li class="friend-row">
-                    <div class="friend-left">
-                        <div class="friend-avatar-wrap">
-                            {% if f.profile_pic %}
-                            {% if f.profile_pic[:4] == 'http' %}
-                            <img class="friend-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
-                            {% else %}
-                            <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
-                                 alt="{{ f.username }}">
-                            {% endif %}
-                            {% else %}
-                            <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
-                            {% endif %}
+                        <div class="friend-actions">
+                            <!-- Lien vers la page de messages -->
+                            <a href="{{ url_for('messages', username=f.username) }}"
+                               class="friend-icon-btn" title="Message">
+                                <i class="fa-regular fa-comment"></i>
+                            </a>
 
-                            <span class="friend-status-dot {{ dot_class }}"></span>
-                        </div>
-                        <div class="friend-meta">
-                            <div class="friend-name">{{ f.username }}</div>
-                            <div class="friend-status">{{ status_label }}</div>
-                        </div>
-                    </div>
-
-                    <div class="friend-actions">
-                        <!-- Bouton message (inchangé) -->
-                        <button type="button" class="friend-icon-btn" title="Message">
-                            <i class="fa-regular fa-comment"></i>
-                        </button>
-
-                        <!-- Bouton supprimer (inchangé) -->
-                        <form action="/remove_friend/{{ f.username }}" method="POST">
-                            <button type="submit" class="friend-icon-btn remove-icon-btn delete-friend-btn"
-                                    data-friend="{{ f.username }}" title="Remove friend">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </form>
-
-                        <!-- Nouveau : menu "3 petits points" -->
-                        <div class="friend-menu">
-                            <button type="button" class="friend-icon-btn friend-menu-toggle" title="More actions">
-                                <i class="fa-solid fa-ellipsis-vertical"></i>
-                            </button>
-
-                            <div class="friend-menu-dropdown hidden" data-friend-username="{{ f.username }}">
-                                <button type="button" class="friend-menu-item view-planning-btn">
-                                    <i class="fa-solid fa-calendar-days"></i>
-                                    <span>Consulter planning</span>
+                            <form action="/remove_friend/{{ f.username }}" method="POST">
+                                <button type="submit" class="friend-icon-btn remove-icon-btn delete-friend-btn"
+                                        data-friend="{{ f.username }}" title="Remove friend">
+                                    <i class="fa-solid fa-trash"></i>
                                 </button>
+                            </form>
+
+                            <div class="friend-menu">
+                                <button type="button" class="friend-icon-btn friend-menu-toggle" title="More actions">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                </button>
+
+                                <div class="friend-menu-dropdown hidden" data-friend-username="{{ f.username }}">
+                                    <button type="button" class="friend-menu-item view-planning-btn">
+                                        <i class="fa-solid fa-calendar-days"></i>
+                                        <span>Consulter planning</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                </li>
-                {% endfor %}
-            </ul>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="no-friends">
+                    No friends online right now. You can add some using the <strong>Add Friend</strong> tab.
+                </p>
+                {% endif %}
             {% else %}
-            <p class="no-friends">
-                You don't have any friends yet. Use the <strong>Add Friend</strong> tab to add one.
-            </p>
-            {% endif %}
+                {% if friends %}
+                <ul>
+                    {% for f in friends %}
+                    {% set f_status = (f.status or 'online')|lower %}
+                    {% set dot_class =
+                        'dot-online' if f_status=='online' else
+                        'dot-idle' if f_status=='idle' else
+                        'dot-dnd' if f_status=='dnd' else
+                        'dot-invisible'
+                    %}
+                    {% set status_label =
+                        'Online' if f_status=='online' else
+                        'Idle' if f_status=='idle' else
+                        'Do Not Disturb' if f_status=='dnd' else
+                        'Invisible'
+                    %}
+                    <li class="friend-row">
+                        <div class="friend-left">
+                            <div class="friend-avatar-wrap">
+                                {% if f.profile_pic %}
+                                    {% if f.profile_pic[:4] == 'http' %}
+                                    <img class="friend-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                                    {% else %}
+                                    <img class="friend-avatar" src="data:image/png;base64,{{ f.profile_pic }}"
+                                         alt="{{ f.username }}">
+                                    {% endif %}
+                                {% else %}
+                                <div class="friend-avatar">{{ f.username[:1]|upper }}</div>
+                                {% endif %}
+
+                                <span class="friend-status-dot {{ dot_class }}"></span>
+                            </div>
+                            <div class="friend-meta">
+                                <div class="friend-name">{{ f.username }}</div>
+                                <div class="friend-status">{{ status_label }}</div>
+                            </div>
+                        </div>
+
+                        <div class="friend-actions">
+                            <!-- Lien vers la page de messages -->
+                            <a href="{{ url_for('messages', username=f.username) }}"
+                               class="friend-icon-btn" title="Message">
+                                <i class="fa-regular fa-comment"></i>
+                            </a>
+
+                            <form action="/remove_friend/{{ f.username }}" method="POST">
+                                <button type="submit" class="friend-icon-btn remove-icon-btn delete-friend-btn"
+                                        data-friend="{{ f.username }}" title="Remove friend">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+
+                            <div class="friend-menu">
+                                <button type="button" class="friend-icon-btn friend-menu-toggle" title="More actions">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                </button>
+
+                                <div class="friend-menu-dropdown hidden" data-friend-username="{{ f.username }}">
+                                    <button type="button" class="friend-menu-item view-planning-btn">
+                                        <i class="fa-solid fa-calendar-days"></i>
+                                        <span>Consulter planning</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="no-friends">
+                    You don't have any friends yet. Use the <strong>Add Friend</strong> tab to add one.
+                </p>
+                {% endif %}
             {% endif %}
         </div>
     </main>
 </div>
 
-<!-- Profile panel (même logique que Home : avatar_url) -->
+<!-- Profile panel -->
 <div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
 
 <div class="profilepanel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="pp-title" hidden>
@@ -429,5 +440,4 @@
 <script src="{{ url_for('static', filename='script_transition.js') }}" defer></script>
 <script src="{{ url_for('static', filename='script_friends.js') }}" defer></script>
 </body>
-
 </html>

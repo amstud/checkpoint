@@ -49,9 +49,9 @@
                 </ul>
             </nav>
 
-            <!-- User button (utilise avatar_url comme sur home/friends) -->
+            <!-- User button -->
             <button class="me-button status-{{ _status }}" id="openProfile" type="button" aria-haspopup="dialog"
-                aria-controls="profilePanel">
+                    aria-controls="profilePanel">
                 <div class="me-avatar-wrap">
                     {% if avatar_url %}
                     <img class="me-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
@@ -72,6 +72,22 @@
 
         <!-- DM / friends sidebar -->
         <aside class="dm-sidebar">
+
+            <!-- Onglet Friends + recherche -->
+            <div class="dm-top">
+                <a href="{{ url_for('friends') }}" class="dm-top-friends-link">
+                    <i class="fa-solid fa-user-group"></i>
+                    <span>Friends</span>
+                </a>
+            </div>
+
+            <div class="dm-search-wrap">
+                <input type="text"
+                       id="dmSearchInput"
+                       class="dm-search-input"
+                       placeholder="Search or start a conversation">
+            </div>
+
             <div class="dm-section-title">Direct Messages</div>
 
             <ul class="dm-list">
@@ -80,35 +96,37 @@
                 {# f = { username, status, profile_pic } #}
                 {% set f_status = (f.status or 'invisible')|lower %}
                 {% set dot_class =
-                'dot-online' if f_status=='online' else
-                'dot-idle' if f_status=='idle' else
-                'dot-dnd' if f_status=='dnd' else
-                'dot-invisible'
+                    'dot-online' if f_status=='online' else
+                    'dot-idle' if f_status=='idle' else
+                    'dot-dnd' if f_status=='dnd' else
+                    'dot-invisible'
                 %}
                 {% set status_label =
-                'Online' if f_status=='online' else
-                'Idle' if f_status=='idle' else
-                'Do Not Disturb' if f_status=='dnd' else
-                'Invisible'
+                    'Online' if f_status=='online' else
+                    'Idle' if f_status=='idle' else
+                    'Do Not Disturb' if f_status=='dnd' else
+                    'Invisible'
                 %}
-                <li class="dm-item">
-                    <div class="dm-avatar-wrap">
-                        {% if f.profile_pic %}
-                        {% if f.profile_pic[:4] == 'http' %}
-                        <img class="dm-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
-                        {% else %}
-                        <img class="dm-avatar" src="data:image/png;base64,{{ f.profile_pic }}" alt="{{ f.username }}">
-                        {% endif %}
-                        {% else %}
-                        <div class="dm-avatar">{{ f.username[:1]|upper }}</div>
-                        {% endif %}
+                <li class="dm-item" data-name="{{ f.username|lower }}">
+                    <a href="{{ url_for('messages', username=f.username) }}" class="dm-item-link">
+                        <div class="dm-avatar-wrap">
+                            {% if f.profile_pic %}
+                                {% if f.profile_pic[:4] == 'http' %}
+                                <img class="dm-avatar" src="{{ f.profile_pic }}" alt="{{ f.username }}">
+                                {% else %}
+                                <img class="dm-avatar" src="data:image/png;base64,{{ f.profile_pic }}" alt="{{ f.username }}">
+                                {% endif %}
+                            {% else %}
+                            <div class="dm-avatar">{{ f.username[:1]|upper }}</div>
+                            {% endif %}
 
-                        <span class="dm-status-dot {{ dot_class }}"></span>
-                    </div>
-                    <div class="dm-meta">
-                        <div class="dm-name">{{ f.username }}</div>
-                        <div class="dm-sub">{{ status_label }}</div>
-                    </div>
+                            <span class="dm-status-dot {{ dot_class }}"></span>
+                        </div>
+                        <div class="dm-meta">
+                            <div class="dm-name">{{ f.username }}</div>
+                            <div class="dm-sub">{{ status_label }}</div>
+                        </div>
+                    </a>
                 </li>
                 {% endfor %}
                 {% else %}
@@ -166,7 +184,7 @@
         </main>
     </div>
 
-    <!-- Profile panel (utilise aussi avatar_url) -->
+    <!-- Profile panel -->
     <div class="profilepanel-backdrop" id="profileBackdrop" hidden></div>
 
     <div class="profilepanel" id="profilePanel" role="dialog" aria-modal="true" aria-labelledby="pp-title" hidden>
