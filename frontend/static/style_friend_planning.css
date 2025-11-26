@@ -1,0 +1,40 @@
+/* Page planning ami : petits ajustements */
+
+.friend-weeks {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+.week-section {
+    background: transparent;
+}
+
+.week-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+}
+
+.week-title-row h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-high);
+}
+
+.week-range {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* Grilles amis = mêmes colonnes, mais non éditables */
+.friend-grid .calendar-cell {
+    cursor: default;
+}
+
+.friend-grid .calendar-cell:hover {
+    transform: none;
+}
+
+/* On garde les classes .available / .unavailable définies dans style_schedule.css */
