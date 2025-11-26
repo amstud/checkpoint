@@ -69,10 +69,29 @@
     <!-- Contenu principal -->
     <main class="content">
 
-        <header>
-            <h1>{{ friend.username }}'s schedule</h1>
-            <p>View this week and next week in read-only mode.</p>
+        <header class="friend-header">
+            <div class="friend-header-main">
+
+                <div class="friend-avatar-big-wrap">
+                    {% if friend_avatar_url %}
+                    <img class="friend-avatar-big"
+                         src="{{ friend_avatar_url }}"
+                         alt="{{ friend.username }}">
+                    {% else %}
+                    <div class="friend-avatar-big initials">
+                        {{ friend.username[:1] | upper }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="friend-header-text">
+                    <h1>{{ friend.username }}'s schedule</h1>
+                    <p>View this week and next week in read-only mode.</p>
+                </div>
+
+            </div>
         </header>
+
 
         <div class="friend-weeks">
 

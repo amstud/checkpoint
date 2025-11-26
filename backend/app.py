@@ -741,9 +741,9 @@ def friends_add():
         incoming_requests=incoming_requests,
         outgoing_requests=outgoing_requests,
     )
+
 @app.route("/friends/<friend_username>/planning")
 def friend_planning(friend_username):
-    """Page qui affiche le planning (lecture seule) d'un ami sur 2 semaines."""
     if "username" not in session:
         return redirect("/")
 
@@ -762,9 +762,16 @@ def friend_planning(friend_username):
         conn.close()
         return redirect("/friends")
 
+    raw_pic = row[1]
+    friend_avatar_url = None
+    if raw_pic:
+        if isinstance(raw_pic, str) and raw_pic.startswith("data:"):
+            friend_avatar_url = raw_pic
+        else:
+            friend_avatar_url = f"data:image/png;base64,{raw_pic}"
+
     friend = {
         "username": row[0],
-        "profile_pic": row[1],
     }
 
     # 2) Vérifier que c'est bien ton ami
@@ -778,10 +785,10 @@ def friend_planning(friend_username):
 
     conn.close()
 
-    # 3) Semaine courante (lundi) + semaine suivante
+    # 3) Semaine courante + suivante (inchangé)
     today = datetime.date.today()
-    monday1 = today - datetime.timedelta(days=today.weekday())  # lundi actuel
-    monday2 = monday1 + datetime.timedelta(days=7)              # lundi prochain
+    monday1 = today - datetime.timedelta(days=today.weekday())
+    monday2 = monday1 + datetime.timedelta(days=7)
 
     week1_key = monday1.isoformat()
     week2_key = monday2.isoformat()
@@ -792,12 +799,12 @@ def friend_planning(friend_username):
     return render_template(
         "friend_planning.html",
         friend=friend,
+        friend_avatar_url=friend_avatar_url,   # <--- IMPORTANT
         first_week=first_week,
         second_week=second_week,
         week1_key=week1_key,
         week2_key=week2_key,
     )
-
 
 @app.route("/add_friend", methods=["POST"])
 def add_friend():
