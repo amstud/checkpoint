@@ -12,6 +12,8 @@ import secrets
 import datetime
 from dotenv import load_dotenv
 import psycopg2
+from werkzeug.utils import secure_filename
+from uuid import uuid4
 
 
 # --- Dirs ---
@@ -640,47 +642,212 @@ def update_profile():
     session["username"] = username
     return redirect("/settings")
 
-@app.route("/messages/<username>")
+
+
+# ...
+
+@app.route("/messages/<username>", methods=["GET", "POST"])
 def messages(username):
-    # Vérifier que l'utilisateur est connecté
     if "username" not in session:
         return redirect("/")
 
     current = session["username"]
 
-    # Récupérer les infos de l'ami ciblé
     conn = get_conn()
     c = conn.cursor()
+
+    # Vérifier que l'ami existe
     c.execute(
-        "SELECT username, profile_pic, status FROM users WHERE username = %s",
+        "SELECT username, status, profile_pic FROM users WHERE username = %s",
         (username,),
     )
     row = c.fetchone()
-    conn.close()
-
     if not row:
+        conn.close()
         abort(404)
 
     friend = {
         "username": row[0],
-        "profile_pic": row[1],
-        "status": (row[2] or "online").lower(),
+        "status": (row[1] or "online").lower(),
+        "profile_pic": row[2],
     }
 
-    # Récupérer la liste d'amis pour la sidebar DM
-    friends_list, incoming_requests, outgoing_requests = _get_friend_context(current)
+    # Limites
+    MAX_TEXT_LEN   = 1000         # 1000 characters max
+    MAX_FILE_SIZE  = 2 * 1024 * 1024  # 2 MB
 
-    # TODO : à remplacer plus tard par les vrais messages
+    # -------------------------
+    # POST = envoi de message
+    # -------------------------
+    if request.method == "POST":
+        text = (request.form.get("message") or "").strip()
+
+        # Sécurité serveur : tronquer au cas où le JS ne filtre pas
+        if len(text) > MAX_TEXT_LEN:
+            text = text[:MAX_TEXT_LEN]
+
+        file = request.files.get("attachment")
+        attachment_url = None
+        attachment_name = None
+        attachment_mime = None
+
+        if file and file.filename:
+            # Vérifier la taille du fichier (2 Mo max)
+            size = file.content_length
+            if size is None:
+                # fallback si content_length n'est pas fourni
+                file.stream.seek(0, os.SEEK_END)
+                size = file.stream.tell()
+                file.stream.seek(0)
+
+            if size > MAX_FILE_SIZE:
+                conn.close()
+                flash("File is too large (maximum allowed size is 2 MB).", "error")
+                return redirect(url_for("messages", username=username))
+
+            # on accepte TOUT (image, pdf, txt, etc.)
+            original_name = secure_filename(file.filename)
+            ext = os.path.splitext(original_name)[1].lower()
+
+            # dossier /static/uploads (crée s'il n'existe pas)
+            upload_dir = os.path.join(app.static_folder, "uploads")
+            os.makedirs(upload_dir, exist_ok=True)
+
+            file_id = uuid4().hex
+            stored_name = f"{file_id}{ext}"
+            save_path = os.path.join(upload_dir, stored_name)
+
+            file.save(save_path)
+
+            # ce chemin est relatif à /static
+            attachment_url = f"uploads/{stored_name}"
+            attachment_name = original_name
+            attachment_mime = file.mimetype or "application/octet-stream"
+
+        # si pas de texte et pas de fichier → ne rien faire
+        if not text and not attachment_url:
+            conn.close()
+            return redirect(url_for("messages", username=username))
+
+        c.execute(
+            """
+            INSERT INTO messages (from_user, to_user, content,
+                                  attachment_url, attachment_name, attachment_mime)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (current, username, text or "", attachment_url, attachment_name, attachment_mime),
+        )
+        conn.commit()
+        conn.close()
+
+        return redirect(url_for("messages", username=username))
+
+    # -------------------------
+    # GET = historique
+    # -------------------------
+    c.execute(
+        """
+        SELECT id, from_user, to_user, content, sent_at,
+               attachment_url, attachment_name, attachment_mime
+        FROM messages
+        WHERE (from_user = %s AND to_user = %s)
+           OR (from_user = %s AND to_user = %s)
+        ORDER BY sent_at ASC, id ASC
+        """,
+        (current, username, username, current),
+    )
+    rows = c.fetchall()
+    conn.close()
+
     messages_list = []
+    for msg_id, from_user, to_user, content, sent_at, a_url, a_name, a_mime in rows:
+        is_own = (from_user == current)
+        time_str = sent_at.strftime("%H:%M") if sent_at else ""
+        messages_list.append(
+            {
+                "id": msg_id,
+                "is_own": is_own,
+                "text": content,
+                "sent_at": time_str,
+                "attachment_url": a_url,
+                "attachment_name": a_name,
+                "attachment_type": a_mime,
+            }
+        )
+
+    friends_list, incoming_requests, outgoing_requests = _get_friend_context(current)
 
     return render_template(
         "messages.html",
         friend=friend,
         friends=friends_list,
-        incoming_requests=incoming_requests,
-        outgoing_requests=outgoing_requests,
         messages=messages_list,
     )
+
+
+@app.route("/messages/<username>/delete/<int:msg_id>", methods=["POST"])
+def delete_message(username, msg_id):
+    if "username" not in session:
+        return redirect("/")
+
+    current = session["username"]
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # On ne peut supprimer QUE ses propres messages,
+    # dans cette conversation.
+    c.execute(
+        """
+        DELETE FROM messages
+        WHERE id = %s
+          AND from_user = %s
+          AND (to_user = %s OR %s = %s)
+        """,
+        (msg_id, current, username, current, username),
+    )
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("messages", username=username))
+
+
+@app.route("/messages/<username>/edit/<int:msg_id>", methods=["POST"])
+def edit_message(username, msg_id):
+    if "username" not in session:
+        return redirect("/")
+
+    current = session["username"]
+
+    # nouveau nom de champ : "new_text"
+    # on garde "new_content" en fallback au cas où
+    new_text = (
+        request.form.get("new_text")
+        or request.form.get("new_content")
+        or ""
+    ).strip()
+
+    if not new_text:
+        return redirect(url_for("messages", username=username))
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # On ne peut éditer QUE ses propres messages
+    c.execute(
+        """
+        UPDATE messages
+        SET content = %s
+        WHERE id = %s
+          AND from_user = %s
+          AND (to_user = %s OR %s = %s)
+        """,
+        (new_text, msg_id, current, username, current, username),
+    )
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("messages", username=username))
 
 # ---------------------------
 # Friends / friend requests

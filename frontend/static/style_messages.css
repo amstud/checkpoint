@@ -2,12 +2,11 @@
    MESSAGES PAGE - MAIN COLUMN
    =============================== */
 
-/* Colonne principale de la messagerie */
 .messages-main {
     display: flex;
     flex-direction: column;
-    height: 100%;            /* prend toute la hauteur de la zone content */
-    min-height: 0;           /* important pour que le flex + scroll marche bien */
+    height: 100%;
+    min-height: 0;
     padding: 18px 22px 18px;
 }
 
@@ -30,7 +29,6 @@
     gap: 10px;
 }
 
-/* Avatar du destinataire (en haut à gauche) */
 .conv-avatar-wrap {
     position: relative;
     width: 36px;
@@ -52,7 +50,6 @@
     border: 1px solid rgba(0,0,0,0.45);
 }
 
-/* Dot de statut sur l’avatar header */
 .conv-status-dot {
     position: absolute;
     right: -3px;
@@ -84,7 +81,6 @@
     color: var(--muted);
 }
 
-/* Petite barre d’actions à droite (ici seulement les 3 points) */
 .messages-header-actions {
     display: flex;
     align-items: center;
@@ -114,25 +110,22 @@
    CORPS DE CONVERSATION
    =============================== */
 
-/* Section qui contient la zone scroll + garde de la place pour l’input */
 .messages-body {
     flex: 1;
     display: flex;
     flex-direction: column;
-    min-height: 0;     /* pour que .messages-scroll puisse scroller correctement */
+    min-height: 0;
 }
 
-/* Liste des messages (zone qui scrolle) */
 .messages-scroll {
     flex: 1;
     padding-right: 4px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     overflow-y: auto;
 }
 
-/* Scrollbar discrète */
 .messages-scroll::-webkit-scrollbar {
     width: 6px;
 }
@@ -144,29 +137,38 @@
     border-radius: 999px;
 }
 
-/* Un groupe de messages (par ex. par auteur) */
+/* Rangée de message – style Discord */
+
 .message-row {
+    position: relative;
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 2px 0;
+    gap: 12px;
+    padding: 4px 12px;
+    width: 100%;
+    border-radius: 6px;
+    transition: background 0.12s ease;
 }
 
-/* Messages de l'ami (à gauche) */
-.message-row.them {
-    justify-content: flex-start;
-}
-
-/* Messages de l'utilisateur courant (bulle à droite) */
+/* Tout le monde à gauche (ami + moi) */
+.message-row.them,
 .message-row.me {
-    justify-content: flex-end;
+    justify-content: flex-start;
+    flex-direction: row;
 }
+
+/* Survol de la ligne entière */
+.message-row:hover {
+    background: rgba(255,255,255,0.03);
+}
+
+/* Avatar dans le flux */
 
 /* Avatar dans le flux */
 .message-avatar-wrap {
     position: relative;
-    width: 30px;
-    height: 30px;
+    width: 38px;   /* +8px */
+    height: 38px;  /* +8px */
     flex-shrink: 0;
 }
 
@@ -181,23 +183,20 @@
     justify-content: center;
     color: var(--text-high);
     font-weight: 600;
-    font-size: 14px;
+    font-size: 15px; /* légèrement augmenté pour s’adapter à la nouvelle taille */
     border: 1px solid rgba(0,0,0,0.45);
 }
 
-/* On masque l’avatar pour nos propres messages (style Discord) */
-.message-row.me .message-avatar-wrap {
-    display: none;
-}
+/* Contenu texte */
 
-/* Conteneur texte (meta + bulle) */
 .message-content {
-    max-width: 68%;
+    max-width: 72%;
     display: flex;
     flex-direction: column;
 }
 
-/* Ligne pseudo + heure */
+/* Meta (pseudo + heure) */
+
 .message-meta {
     display: flex;
     align-items: baseline;
@@ -216,31 +215,21 @@
     color: var(--muted);
 }
 
-/* Bulle de message */
+/* Bulle de message – texte brut façon Discord */
+
 .message-bubble {
-    padding: 8px 12px;
-    border-radius: 14px;
-    background: var(--panel);
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
     color: var(--text-high);
     font-size: 14px;
     line-height: 1.4;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    box-shadow: none;
     word-break: break-word;
 }
 
-/* Arrondis façon bulle de chat */
-.message-row.them .message-bubble {
-    border-bottom-left-radius: 4px;
-}
+/* Messages système */
 
-.message-row.me .message-bubble {
-    background: var(--primary-color);
-    color: var(--primary-ink);
-    border-bottom-right-radius: 4px;
-    border-bottom-left-radius: 14px;
-}
-
-/* Messages système (info, date, etc.) */
 .message-system {
     align-self: center;
     padding: 4px 10px;
@@ -253,144 +242,507 @@
 }
 
 /* ===============================
+   ACTIONS (MENU 3 POINTS)
+   =============================== */
+
+/* Container qui contient le bouton 3 points + le menu */
+.message-actions {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+    z-index: 5;
+}
+
+/* On ne l’affiche que pour nos propres messages, au survol de la rangée */
+.message-row.me:hover .message-actions {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.message-row.me .message-bubble {
+    padding-right: 40px; /* laisse de la place au bouton/menu */
+}
+
+/* Bouton 3 points */
+.message-menu-toggle {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(0,0,0,0.4);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 11px;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.08s ease;
+}
+
+.message-menu-toggle i {
+    font-size: 11px;
+}
+
+.message-menu-toggle:hover {
+    background: rgba(255,255,255,0.12);
+    color: var(--text-high);
+    transform: translateY(-1px);
+}
+
+/* Menu déroulant façon Discord */
+.message-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 4px;
+    min-width: 170px;
+    padding: 8px;              
+    border-radius: 12px;
+    background: rgba(27,27,27);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+    border: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 10;
+    backdrop-filter: blur(10px);
+}
+
+/* classe utilitaire pour cacher le menu (gérée par le JS) */
+.message-menu.hidden {
+    display: none;
+}
+
+.message-menu-item {
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    background: transparent;
+    color: var(--text-high);
+    font-size: 13px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    border-radius: 999px;
+    margin: 2px 0;
+    white-space: nowrap;      /* FIX: empêcher que "Delete message" passe sur deux lignes */
+    transition: background 0.12s ease, color 0.12s ease, transform 0.08s ease;
+}
+
+
+.message-menu-item i {
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+/* Hover général */
+.message-menu-item:hover {
+    background: rgba(255,255,255,0.06);
+}
+
+/* Variante delete – pill rouge doux */
+.message-menu-item.message-delete-btn {
+    color: #ff9a9a;
+}
+
+.message-menu-item.message-delete-btn:hover {
+    background: rgba(237,66,69,0.32);
+    color: #ffcccc;
+    transform: translateY(-1px);
+}
+
+/* ===============================
+   FILE UPLOAD PREVIEW (Discord-like)
+   =============================== */
+
+.upload-preview {
+    margin-bottom: 8px;
+    display: flex;
+    align-items: flex-start;
+}
+
+.upload-preview.hidden {
+    display: none;
+}
+
+.upload-card {
+    position: relative;
+    width: 220px;
+    height: 140px;
+    border-radius: 12px;
+    background: #151515;
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 12px 24px rgba(0,0,0,0.6);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+/* zone “preview image” (ou fond neutre si pas image) */
+.upload-thumb {
+    position: absolute;
+    inset: 8px 8px 34px 8px; /* top, right, bottom, left */
+    border-radius: 10px;
+    background: #101010;
+    background-size: cover;
+    background-position: center;
+}
+
+/* nom du fichier en bas */
+.upload-filename {
+    position: relative;
+    z-index: 1;
+    padding: 4px 10px 8px;
+    font-size: 11px;
+    color: var(--text-high);
+    background: linear-gradient(
+        to top,
+        rgba(0,0,0,0.75),
+        rgba(0,0,0,0.0)
+    );
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* bouton poubelle en haut à droite */
+.upload-remove-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(0,0,0,0.8);
+    color: #ff9a9a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background 0.12s ease, transform 0.08s ease;
+    z-index: 2;
+}
+
+.upload-remove-btn:hover {
+    background: rgba(237,66,69,0.35);
+    transform: translateY(-1px);
+}
+
+
+/* ===============================
    BARRE DE SAISIE
    =============================== */
 
-/* Wrapper du footer pour bien le coller en bas */
 .messages-input {
     margin-top: 10px;
 }
 
-/* La barre elle-même */
 .message-input-bar {
-    padding: 10px 14px;
+    padding: 8px 10px;
     border-radius: 999px;
-    background: rgba(255,255,255,0.05);          /* moins noir */
-    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(27, 27, 27);
+    border: 1px solid var(--line);
     display: flex;
     align-items: center;
-    gap: 12px;
-    backdrop-filter: blur(4px);
+    gap: 8px;
 }
 
-/* Zone de texte (input ou textarea) */
+/* Bouton + à gauche */
+
+.message-input-plus-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+    flex-shrink: 0;
+}
+
+.message-input-plus-btn i {
+    font-size: 16px;
+}
+
+.message-input-plus-btn:hover {
+    background: var(--panel-2);
+    color: var(--text-high);
+}
+
+/* bouton emoji */
+
+.message-input-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+    flex-shrink: 0;
+}
+
+.message-input-icon-btn i {
+    font-size: 16px;
+}
+
+.message-input-icon-btn:hover {
+    background: var(--panel-2);
+    color: var(--text-high);
+}
+
+/* Champ de texte */
+
 .message-input-field {
-    order: 1;
     flex: 1;
     border: none;
     background: transparent;
     color: var(--text-high);
-    font-size: 15px;
+    font-size: 14px;
     resize: none;
-    max-height: 88px; /* pour éviter les textarea géants */
+    max-height: 88px;
 }
 
 .message-input-field::placeholder {
-    color: rgba(255,255,255,0.45);
+    color: var(--muted);
 }
 
 .message-input-field:focus {
     outline: none;
 }
 
-/* Bouton emoji à droite du champ */
-.message-input-icon-btn {
-    order: 2;
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.08);
-    background: rgba(255,255,255,0.03);
-    color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-}
+/* Bouton envoyer */
 
-.message-input-icon-btn:hover {
-    background: rgba(255,255,255,0.07);
-    color: var(--text-high);
-    border-color: rgba(255,255,255,0.16);
-}
-
-/* Bouton envoyer : noir + halo jaune */
 .message-send-btn {
-    order: 3;
-    width: 40px;
-    height: 40px;
+    min-width: 40px;
+    height: 32px;
     border-radius: 999px;
-
-    background: rgba(0,0,0,0.75);                       /* fond noir */
-    border: 1px solid rgba(255,255,255,0.10);
-    color: var(--primary-color);                         /* icône jaune */
-
+    border: 1px solid rgba(255,212,0,0.5);
+    background: rgba(27, 27, 27);
+    color: var(--primary-color);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
-    padding: 0;
-
-    box-shadow:
-        0 0 8px rgba(255,212,0,0.35),
-        0 0 16px rgba(255,212,0,0.18);                   /* halo jaune */
-    transition: background 0.15s ease,
-                transform 0.08s ease,
-                box-shadow 0.15s ease,
-                border-color 0.15s ease;
+    padding: 0 14px;
+    box-shadow: 0 0 0 0 rgba(255,212,0,0.0);
+    transition: background 0.15s ease, transform 0.08s ease,
+                box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .message-send-btn i {
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .message-send-btn:hover {
-    background: rgba(255,212,0,0.08);                    /* léger voile jaune */
-    border-color: rgba(255,212,0,0.5);
-    transform: translateY(-2px);
-    box-shadow:
-        0 0 10px rgba(255,212,0,0.55),
-        0 0 20px rgba(255,212,0,0.40);
+    background: rgb(17, 17, 15);
+    border-color: rgba(255,212,0,0.9);
+    box-shadow: 0 0 18px rgba(255,212,0,0.45);
+    transform: translateY(-1px);
 }
 
 .message-send-btn:active {
     transform: translateY(0);
-    box-shadow:
-        0 0 6px rgba(255,212,0,0.30),
-        0 0 12px rgba(255,212,0,0.20);
+    box-shadow: 0 0 10px rgba(255,212,0,0.35);
 }
 
-/* Bouton + pour upload */
-.message-plus-btn {
-    order: 0;  /* Toujours à gauche */
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.08);
-    background: rgba(255,255,255,0.03);
-    color: rgba(255,255,255,0.60);
+/* ===============================
+   EMOJI PICKER
+   =============================== */
 
-    display: inline-flex;
+.message-input-emoji-wrapper {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
     align-items: center;
     justify-content: center;
-    cursor: pointer;
-
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.message-plus-btn:hover {
-    background: rgba(255,255,255,0.10);
-    border-color: rgba(255,255,255,0.20);
+/* conteneur du web component */
+emoji-picker.emoji-picker {
+    position: absolute;
+    bottom: 42px;         /* au-dessus de la barre d'input */
+    right: 0;
+    width: 320px;
+    max-height: 380px;
+    background: #101010;
+    border-radius: 12px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.7);
+    border: 1px solid rgba(255,255,255,0.08);
+    overflow: hidden;
+    z-index: 50;
+}
+
+/* caché par défaut */
+.emoji-picker.hidden {
+    display: none;
+}
+
+/* ================================
+   IMAGE FILE
+   ================================ */
+
+.message-text {
+    margin: 0;
+}
+
+.message-attachment {
+    margin-top: 6px;
+}
+
+.message-attachment-image {
+    max-width: 260px;
+    max-height: 260px;
+    border-radius: 12px;
+    display: block;
+    object-fit: cover;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+}
+
+.message-attachment-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.06);
     color: var(--text-high);
+    font-size: 13px;
+    text-decoration: none;
 }
 
-.message-plus-btn i {
-    font-size: 16px;
+.message-attachment-link:hover {
+    background: rgba(255,255,255,0.12);
 }
 
+
+/* ================================
+   MODE ÉDITION INLINE 
+   ================================ */
+
+/* le JS utilise .inline-edit-input,
+   on le mappe aussi sur .message-edit-input au cas où */
+/* ================================
+   MODE ÉDITION INLINE (Discord)
+   ================================ */
+
+/* le JS utilise .inline-edit-input,
+   on le mappe aussi sur .message-edit-input au cas où */
+.inline-edit-input,
+.message-edit-input {
+    width: 100%;
+    padding: 8px 14px;
+    font-size: 14px;
+    border-radius: 999px; /* style barre arrondie */
+    border: 1px solid rgba(255,255,255,0.12);
+    background: #101010;
+    color: var(--text-high);
+    resize: none;
+    outline: none;
+    margin-top: 4px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.7) inset;
+    transition: border-color 0.15s ease,
+                box-shadow 0.15s ease,
+                background 0.15s ease;
+    font-family: inherit;
+}
+
+.inline-edit-input:focus,
+.message-edit-input:focus {
+    border-color: rgba(255,212,0,0.85);
+    background: #171717;
+    box-shadow: 0 0 0 1px rgba(255,212,0,0.3) inset,
+                0 0 12px rgba(255,212,0,0.25);
+}
+
+/* Ligne d'aide sous le champ d'édition */
+.message-edit-helper {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    margin-left: 4px;
+}
+
+/* Liens "cancel" / "save" dans la barre d'aide */
+.edit-cancel-link,
+.edit-save-link {
+    cursor: pointer;
+    font-weight: 600;
+    text-decoration: none;
+    transition: opacity 0.12s ease;
+}
+
+.edit-cancel-link {
+    color: var(--primary-color);
+}
+
+.edit-save-link {
+    color: var(--primary-color);
+}
+
+.edit-cancel-link:hover,
+.edit-save-link:hover {
+    opacity: 0.85;
+}
+
+
+/* ===============================
+   BARRE DE RECHERCHE DM (override)
+   =============================== */
+
+.dm-search-wrap {
+    flex: 1;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(18,18,18,0.98);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+}
+
+.dm-search-input,
+#dmSearchInput {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-high);
+    font-size: 13px;
+    padding: 2px 0;
+    outline: none;
+}
+
+.dm-search-input::placeholder,
+#dmSearchInput::placeholder {
+    color: var(--muted);
+}
+
+.dm-search-wrap:focus-within {
+    border-color: rgba(255,212,0,0.85);
+    box-shadow: 0 0 0 1px rgba(255,212,0,0.25);
+}
 
 /* ===============================
    RESPONSIVE

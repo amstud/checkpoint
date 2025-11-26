@@ -195,9 +195,19 @@
                 <div class="messages-scroll" id="messagesScroll">
                     {% if messages %}
                     {% for msg in messages %}
-                    <article class="message-row {% if msg.is_own %}me{% else %}them{% endif %}">
-                        {% if not msg.is_own %}
+                    <article class="message-row {% if msg.is_own %}me{% else %}them{% endif %}"
+                        data-message-id="{{ msg.id }}">
+                        <!-- Avatar (ami ou toi) -->
                         <div class="message-avatar-wrap">
+                            {% if msg.is_own %}
+                            {% if avatar_url %}
+                            <img class="message-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
+                            {% else %}
+                            <div class="message-avatar">
+                                {{ user.username[:1] | upper }}
+                            </div>
+                            {% endif %}
+                            {% else %}
                             {% if active_friend.profile_pic %}
                             {% if active_friend.profile_pic[:4] == 'http' %}
                             <img class="message-avatar" src="{{ active_friend.profile_pic }}"
@@ -211,19 +221,10 @@
                                 {{ active_friend.username[:1] | upper }}
                             </div>
                             {% endif %}
-                        </div>
-                        {% else %}
-                        <div class="message-avatar-wrap">
-                            {% if avatar_url %}
-                            <img class="message-avatar" src="{{ avatar_url }}" alt="{{ user.username }}">
-                            {% else %}
-                            <div class="message-avatar">
-                                {{ user.username[:1] | upper }}
-                            </div>
                             {% endif %}
                         </div>
-                        {% endif %}
 
+                        <!-- Contenu + menu -->
                         <div class="message-content">
                             <div class="message-meta">
                                 <span class="message-author">
@@ -232,9 +233,74 @@
                                 </span>
                                 <span class="message-time">{{ msg.sent_at }}</span>
                             </div>
+
                             <div class="message-bubble">
-                                {{ msg.text }}
+                                {% if msg.text %}
+                                <p class="message-text">{{ msg.text }}</p>
+                                {% endif %}
+
+                                {% if msg.attachment_url %}
+                                {# Détection robustes des images #}
+                                {% set is_image = false %}
+                                {% if msg.attachment_type and msg.attachment_type.startswith('image/') %}
+                                {% set is_image = true %}
+                                {% elif msg.attachment_name %}
+                                {% set lower_name = msg.attachment_name|lower %}
+                                {% if lower_name.endswith('.png') or lower_name.endswith('.jpg')
+                                or lower_name.endswith('.jpeg') or lower_name.endswith('.gif')
+                                or lower_name.endswith('.webp') %}
+                                {% set is_image = true %}
+                                {% endif %}
+                                {% endif %}
+
+                                <div class="message-attachment">
+                                    {% if is_image %}
+                                    <img src="{{ url_for('static', filename=msg.attachment_url) }}"
+                                        alt="{{ msg.attachment_name or 'Image' }}" class="message-attachment-image">
+                                    {% else %}
+                                    <a href="{{ url_for('static', filename=msg.attachment_url) }}" target="_blank"
+                                        class="message-attachment-link">
+                                        <i class="fa-solid fa-paperclip"></i>
+                                        {{ msg.attachment_name or 'Download file' }}
+                                    </a>
+                                    {% endif %}
+                                </div>
+                                {% endif %}
                             </div>
+
+
+
+
+                            {% if msg.is_own %}
+                            <!-- Bouton 3 points + menu contextuel (façon Discord) -->
+                            <div class="message-actions"
+                                data-edit-url="{{ url_for('edit_message', username=active_friend.username, msg_id=msg.id) }}"
+                                data-delete-url="{{ url_for('delete_message', username=active_friend.username, msg_id=msg.id) }}">
+
+                                <!-- Bouton 3 points (visible au survol via CSS) -->
+                                <button type="button" class="message-menu-toggle" aria-haspopup="true"
+                                    aria-expanded="false" title="More actions">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                </button>
+
+                                <!-- Menu déroulant -->
+                                <div class="message-menu hidden" role="menu">
+                                    <button type="button" class="message-menu-item message-edit-btn">
+                                        <i class="fa-solid fa-pen"></i>
+                                        <span>Edit message</span>
+                                    </button>
+
+                                    <form method="POST"
+                                        action="{{ url_for('delete_message', username=active_friend.username, msg_id=msg.id) }}"
+                                        class="message-delete-form">
+                                        <button type="submit" class="message-menu-item message-delete-btn">
+                                            <i class="fa-solid fa-trash"></i>
+                                            <span>Delete message</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                            {% endif %}
                         </div>
                     </article>
                     {% endfor %}
@@ -248,24 +314,52 @@
 
             <!-- Barre d'envoi de message -->
             <footer class="messages-input">
-                <form class="message-input-bar" method="POST"
+
+                <!-- File upload preview -->
+                <div id="uploadPreviewContainer" class="upload-preview hidden">
+                    <div class="upload-card">
+                        <div class="upload-thumb" id="uploadPreviewThumb"></div>
+                        <div class="upload-filename" id="uploadPreviewName"></div>
+                        <button type="button" class="upload-remove-btn" id="uploadPreviewDelete"
+                            title="Remove attachment">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <form class="message-input-bar" method="POST" enctype="multipart/form-data"
                     action="{{ url_for('messages', username=active_friend.username) }}">
-                    <button type="button" class="message-input-icon-btn" title="Add emoji">
-                        <i class="fa-regular fa-face-smile"></i>
-                    </button>
-                    
-                    <button type="button" class="message-plus-btn" title="Add file">
+
+                    <!-- Hidden real file input -->
+                    <input type="file" id="messageFileInput" name="attachment" style="display:none">
+
+
+                    <!-- PLUS à gauche -->
+                    <button type="button" class="message-input-plus-btn" title="Add file">
                         <i class="fa-solid fa-plus"></i>
                     </button>
 
+                    <!-- Champ texte -->
                     <input type="text" name="message" id="chatMessageInput" class="message-input-field"
-                        autocomplete="off" placeholder="Message @{{ active_friend.username }}..." required>
+                        autocomplete="off" placeholder="Message @{{ active_friend.username }}...">
 
+                    <!-- Emoji à droite -->
+                    <div class="message-input-emoji-wrapper">
+                        <button type="button" class="message-input-icon-btn" title="Add emoji">
+                            <i class="fa-regular fa-face-smile"></i>
+                        </button>
+
+                        <!-- Emoji picker (Google-style) -->
+                        <emoji-picker id="emojiPicker" class="emoji-picker hidden"></emoji-picker>
+                    </div>
+
+                    <!-- Envoi -->
                     <button type="submit" class="message-send-btn" title="Send">
                         <i class="fa-solid fa-paper-plane"></i>
                     </button>
                 </form>
             </footer>
+
             {% else %}
             <!-- Aucun ami sélectionné -->
             <section class="chat-empty-state">
@@ -306,8 +400,8 @@
                 <button class="pp-status" data-status="online"><span class="dot dot-online"></span> Online</button>
                 <button class="pp-status" data-status="idle"><span class="dot dot-idle"></span> Idle</button>
                 <button class="pp-status" data-status="dnd"><span class="dot dot-dnd"></span> Do Not Disturb</button>
-                <button class="pp-status" data-status="invisible"><span class="dot dot-invisible"></span> Invisible
-                </button>
+                <button class="pp-status" data-status="invisible"><span class="dot dot-invisible"></span>
+                    Invisible</button>
             </div>
         </div>
 
@@ -330,6 +424,7 @@
         </div>
     </div>
 
+    <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
     <script src="{{ url_for('static', filename='script_profile_panel.js') }}" defer></script>
     <script src="{{ url_for('static', filename='script_home.js') }}" defer></script>
     <script src="{{ url_for('static', filename='script_transition.js') }}" defer></script>
