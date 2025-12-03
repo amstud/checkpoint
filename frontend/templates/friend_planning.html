@@ -71,8 +71,11 @@
 
         <header class="friend-header">
             <div class="friend-header-main">
-
+                <a href="{{ url_for('friends') }}" class="back-circle">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
                 <div class="friend-avatar-big-wrap">
+
                     {% if friend_avatar_url %}
                     <img class="friend-avatar-big"
                          src="{{ friend_avatar_url }}"

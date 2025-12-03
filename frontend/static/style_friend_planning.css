@@ -90,4 +90,35 @@
     font-size: 14px;
     color: var(--muted);
 }
+.friend-header-main {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;      /* espace entre flèche, avatar, texte */
+}
 
+/* version propre du bouton retour */
+.back-circle {
+    /* plus de position absolute */
+    position: static;
+    width: 42px;
+    height: 42px;
+    background: #FFD400;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #111;
+    font-size: 18px;
+    box-shadow: 0 0 10px rgba(255,212,0,0.6);
+    cursor: pointer;
+    transition: transform .15s;
+    margin-right: 0.5rem; /* petit espace avant l'avatar, tu peux ajuster */
+}
+
+.back-circle:hover {
+    transform: scale(1.1);
+}
+
+.friend-header {
+    padding: 24px 40px;
+}
