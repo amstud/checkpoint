@@ -89,12 +89,21 @@
 
                 <div class="friend-header-text">
                     <h1>{{ friend.username }}'s schedule</h1>
+
+                    {% if can_view_schedule %}
                     <p>View this week and next week in read-only mode.</p>
+                    {% else %}
+                    <p>This user has chosen not to share their schedule with you.</p>
+                    {% endif %}
                 </div>
 
             </div>
         </header>
 
+        {# =======================
+        SI ACCÈS AUTORISÉ
+        ======================= #}
+        {% if can_view_schedule %}
 
         <div class="friend-weeks">
 
@@ -149,6 +158,29 @@
             </section>
 
         </div>
+
+        {# =======================
+        SI PLANNING PRIVÉ
+        ======================= #}
+        {% else %}
+
+        <div class="friend-weeks friend-weeks-locked">
+            <div class="locked-card">
+                <div class="locked-icon">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <h2>Schedule is private</h2>
+                <p>
+                    {{ friend.username }} has restricted access to their schedule.
+                    You cannot view their availability.
+                </p>
+                <a href="{{ url_for('friends') }}" class="locked-back-link">
+                    <i class="fa-solid fa-arrow-left"></i> Back to friends
+                </a>
+            </div>
+        </div>
+
+        {% endif %}
 
     </main>
 </div>

@@ -44,6 +44,62 @@ def get_conn():
         raise RuntimeError("SUPABASE_DB_URL is not configured in .env")
     return psycopg2.connect(SUPABASE_DB_URL)
 
+def get_schedule_privacy_settings(username: str):
+    """
+    Retourne {"mode": "friends" | "everyone" | "none" | "custom",
+              "allowed": [liste d'amis autorisés si custom]}
+    """
+    conn = get_conn()
+    c = conn.cursor()
+
+    c.execute(
+        "SELECT mode FROM schedule_privacy WHERE user_name = %s",
+        (username,),
+    )
+    row = c.fetchone()
+
+    mode = (row[0] if row else "friends") or "friends"
+
+    allowed = []
+    if mode == "custom":
+        c.execute(
+            "SELECT friend FROM schedule_privacy_custom WHERE user_name = %s",
+            (username,),
+        )
+        allowed = [r[0] for r in c.fetchall()]
+
+    conn.close()
+    return {"mode": mode, "allowed": allowed}
+
+
+def can_view_friend_schedule(viewer_username: str, owner_username: str) -> bool:
+    """
+    Retourne True si `viewer_username` a le droit de voir le planning de `owner_username`.
+    Règles alignées sur /api/planning :
+      - owner peut toujours voir son propre planning
+      - si mode = 'none'  -> personne ne voit
+      - si mode = 'friends' -> tous ses amis le voient
+      - si mode = 'everyone' -> tous ses amis le voient (chez toi c'est "all friends")
+      - si mode = 'custom' -> seulement la liste de schedule_privacy_custom
+    """
+    # 1) même personne -> toujours OK
+    if viewer_username == owner_username:
+        return True
+
+    # 2) récupère le réglage de confidentialité du owner
+    info = get_schedule_privacy_settings(owner_username)
+    mode = info["mode"]
+    allowed = set(info["allowed"])
+
+    if mode == "none":
+        return False
+
+    if mode == "custom":
+        return viewer_username in allowed
+
+    # 'friends' ou 'everyone' → OK (on suppose déjà qu'ils sont amis)
+    return True
+
 
 # --- DB init (no-op: le schéma est géré côté Supabase) ---
 def init_db():
@@ -54,6 +110,8 @@ def init_db():
 def add_columns_if_missing():
     """Plus utilisé : la structure est gérée par Supabase."""
     pass
+
+
 
 
 init_db()
@@ -391,7 +449,41 @@ def home():
 def schedule():
     if "username" not in session:
         return redirect("/")
-    return render_template("schedule.html")
+
+    current = session["username"]
+
+    conn = get_conn()
+    c = conn.cursor()
+    # On récupère la liste d'amis pour la page Schedule
+    c.execute(
+        """
+        SELECT u.username, u.profile_pic
+        FROM friends f
+        JOIN users u ON u.username = f.friend
+        WHERE f.user_name = %s
+        ORDER BY LOWER(u.username)
+        """,
+        (current,),
+    )
+    rows = c.fetchall()
+    conn.close()
+
+    friends = []
+    for username, pic in rows:
+        if pic and isinstance(pic, str) and pic.startswith("data:"):
+            avatar = pic
+        elif pic:
+            avatar = f"data:image/png;base64,{pic}"
+        else:
+            avatar = None
+
+        friends.append({
+            "username": username,
+            "avatar": avatar,
+        })
+
+    return render_template("schedule.html", friends=friends)
+
 
 
 @app.route("/settings")
@@ -915,6 +1007,35 @@ def _get_friend_context(username: str):
     return friends_list, incoming_requests, outgoing_requests
 
 
+
+@app.route("/api/friends", methods=["GET"])
+def api_friends():
+    """Retourne la liste des amis du user courant (pour le modal de confidentialité)."""
+    if "username" not in session:
+        return {"error": "unauthenticated"}, 401
+
+    current = session["username"]
+    friends_list, _, _ = _get_friend_context(current)
+
+    result = []
+    for f in friends_list:
+        raw_pic = f.get("profile_pic")
+        avatar_url = None
+        if raw_pic:
+            if isinstance(raw_pic, str) and raw_pic.startswith("data:"):
+                avatar_url = raw_pic
+            else:
+                avatar_url = f"data:image/png;base64,{raw_pic}"
+
+        result.append({
+            "username": f["username"],
+            "status": f["status"],
+            "avatar_url": avatar_url,
+        })
+
+    return {"friends": result}, 200
+
+
 @app.route("/friends")
 def friends():
     if "username" not in session:
@@ -950,7 +1071,6 @@ def friends_add():
         incoming_requests=incoming_requests,
         outgoing_requests=outgoing_requests,
     )
-
 @app.route("/friends/<friend_username>/planning")
 def friend_planning(friend_username):
     if "username" not in session:
@@ -961,7 +1081,7 @@ def friend_planning(friend_username):
     conn = get_conn()
     c = conn.cursor()
 
-    # 1) Vérifier que l'ami existe
+    # 1) Vérifier que l'utilisateur existe
     c.execute(
         "SELECT username, profile_pic FROM users WHERE username = %s",
         (friend_username,),
@@ -988,13 +1108,20 @@ def friend_planning(friend_username):
         "SELECT 1 FROM friends WHERE user_name = %s AND friend = %s",
         (current, friend_username),
     )
-    if not c.fetchone():
+    is_friend = c.fetchone() is not None
+
+    if not is_friend and current != friend_username:
         conn.close()
         return redirect("/friends")
 
     conn.close()
 
-    # 3) Semaine courante + suivante (inchangé)
+    # 3) Vérifier les règles de confidentialité du planning de cet ami
+    can_view = can_view_friend_schedule(current, friend_username)
+    # si tu n'as pas mis le helper, tu peux ici recopier la même logique
+    # que dans /api/planning basées sur get_schedule_privacy_settings()
+
+    # 4) Toujours calculer les semaines (même si on ne montrera pas le détail)
     today = datetime.date.today()
     monday1 = today - datetime.timedelta(days=today.weekday())
     monday2 = monday1 + datetime.timedelta(days=7)
@@ -1008,12 +1135,14 @@ def friend_planning(friend_username):
     return render_template(
         "friend_planning.html",
         friend=friend,
-        friend_avatar_url=friend_avatar_url,   # <--- IMPORTANT
+        friend_avatar_url=friend_avatar_url,
         first_week=first_week,
         second_week=second_week,
         week1_key=week1_key,
         week2_key=week2_key,
+        can_view_schedule=can_view,
     )
+
 
 @app.route("/add_friend", methods=["POST"])
 def add_friend():
@@ -1407,7 +1536,7 @@ def api_get_planning():
 
     current_user = session["username"]
     week = request.args.get("week")
-    target_user = request.args.get("user") or current_user  # <- ami ou soi-même
+    target_user = request.args.get("user") or current_user  # ami ou soi-même
 
     if not week:
         return {"error": "missing week"}, 400
@@ -1415,7 +1544,8 @@ def api_get_planning():
     conn = get_conn()
     c = conn.cursor()
 
-    # Si on demande le planning de quelqu'un d'autre → vérifier que c'est un ami
+    # 1) Si je regarde le planning de quelqu'un d'autre,
+    #    vérifier qu'on est amis
     if target_user != current_user:
         c.execute(
             "SELECT 1 FROM friends WHERE user_name = %s AND friend = %s",
@@ -1425,6 +1555,24 @@ def api_get_planning():
             conn.close()
             return {"error": "not_friends"}, 403
 
+        # 2) Vérifier les réglages de confidentialité de CET utilisateur
+        privacy = get_schedule_privacy_settings(target_user)
+        mode = privacy["mode"]
+        allowed = set(privacy["allowed"])
+
+        # mode 'none' → personne ne voit
+        if mode == "none":
+            conn.close()
+            return {"error": "schedule_hidden"}, 403
+
+        # mode 'custom' → seulement certains amis
+        if mode == "custom" and current_user not in allowed:
+            conn.close()
+            return {"error": "schedule_hidden"}, 403
+
+        # mode 'friends' ou 'everyone' → OK (on a déjà checké friend plus haut)
+
+    # 3) Récupérer les données de planning
     c.execute(
         """
         SELECT cell_id, content, state
@@ -1535,6 +1683,66 @@ def api_save_planning():
     conn.close()
 
     return {"ok": True}, 200
+
+@app.route("/api/schedule/privacy", methods=["GET", "POST"])
+def api_schedule_privacy():
+    """Lire / sauvegarder les réglages de confidentialité du planning."""
+    if "username" not in session:
+        return {"error": "unauthenticated"}, 401
+
+    current = session["username"]
+
+    if request.method == "GET":
+        info = get_schedule_privacy_settings(current)
+        return {
+            "mode": info["mode"],
+            "allowed_friends": info["allowed"],
+        }, 200
+
+    # POST
+    payload = request.get_json(silent=True) or {}
+    mode = (payload.get("mode") or "friends").lower()
+    allowed = payload.get("allowed_friends") or []
+
+    allowed_modes = {"everyone", "friends", "none", "custom"}
+    if mode not in allowed_modes:
+        return {"error": "invalid_mode"}, 400
+
+    conn = get_conn()
+    c = conn.cursor()
+
+    # upsert de la ligne principale
+    c.execute(
+        """
+        INSERT INTO schedule_privacy (user_name, mode)
+        VALUES (%s, %s)
+        ON CONFLICT(user_name)
+        DO UPDATE SET mode = EXCLUDED.mode
+        """,
+        (current, mode),
+    )
+
+    # on vide puis on recrée la liste custom
+    c.execute(
+        "DELETE FROM schedule_privacy_custom WHERE user_name = %s",
+        (current,),
+    )
+
+    if mode == "custom" and allowed:
+        for friend in allowed:
+            c.execute(
+                """
+                INSERT INTO schedule_privacy_custom (user_name, friend)
+                VALUES (%s, %s)
+                ON CONFLICT(user_name, friend) DO NOTHING
+                """,
+                (current, friend),
+            )
+
+    conn.commit()
+    conn.close()
+    return {"ok": True}, 200
+
 
 
 # -----------

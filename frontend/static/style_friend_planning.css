@@ -122,3 +122,59 @@
 .friend-header {
     padding: 24px 40px;
 }
+.friend-weeks-locked {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+}
+
+.locked-card {
+    background: #151515;
+    border-radius: 18px;
+    padding: 1.8rem 2rem;
+    max-width: 420px;
+    text-align: center;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.7);
+    border: 1px solid rgba(255,255,255,0.06);
+}
+
+.locked-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 999px;
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,212,0,0.08);
+    color: var(--primary-color, #ffd400);
+    font-size: 1.4rem;
+}
+
+.locked-card h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.2rem;
+}
+
+.locked-card p {
+    margin: 0 0 1.2rem;
+    font-size: 0.95rem;
+    color: #cccccc;
+}
+
+.locked-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.2);
+    text-decoration: none;
+    color: #f5f5f5;
+}
+
+.locked-back-link:hover {
+    background: rgba(255,255,255,0.06);
+}

@@ -15,11 +15,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
 
     <!-- Scripts -->
-    <script src="{{ url_for('static', filename='script_mini_calendar.js') }}" defer></script>
     <script src="{{ url_for('static', filename='script_schedule.js') }}" defer></script>
 </head>
 
 <body>
+
 
 {# Valeurs déjà injectées par app.context_processor, avec fallback #}
 {% set _status = _status or 'online' %}
@@ -251,8 +251,8 @@
 
 </div>
 
-<!-- ========================= PRIVACY MODAL ========================= -->
-<div class="privacy-backdrop" id="privacyBackdrop" hidden></div>
+<!-- ========================= PRIVACY MODAL (unique) ========================= -->
+<div class="privacy-backdrop" id="privacyBackdrop" hidden>
 
 <div class="privacy-modal" id="privacyModal" hidden>
     <div class="privacy-modal-header">
@@ -292,6 +292,7 @@
         <button class="privacy-btn secondary" id="cancelPrivacy">Cancel</button>
         <button class="privacy-btn primary" id="savePrivacy">Save</button>
     </div>
+</div>
 </div>
 
 <script src="{{ url_for('static', filename='script_profile_panel.js') }}" defer></script>

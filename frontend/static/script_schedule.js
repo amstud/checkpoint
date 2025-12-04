@@ -163,7 +163,7 @@ window.addEventListener("DOMContentLoaded", () => {
             );
         }
 
-        // ✅ VERSION CORRIGÉE : on utilise toujours "YYYY-MM-DD" comme clé de semaine
+        //  VERSION CORRIGÉE : on utilise toujours "YYYY-MM-DD" comme clé de semaine
         function selectWeek(date) {
             clearSelection();
 
@@ -192,8 +192,8 @@ window.addEventListener("DOMContentLoaded", () => {
             }));
         }
 
-        // ⚠️ On écoute weekChange AVANT d'appeler selectWeek()
-        // ✅ VERSION CORRIGÉE : on ne remet plus un ISO complet, on garde "YYYY-MM-DD"
+        // On écoute weekChange AVANT d'appeler selectWeek()
+        //  VERSION CORRIGÉE : on ne remet plus un ISO complet, on garde "YYYY-MM-DD"
         document.addEventListener("weekChange", e => {
             currentWeekMonday = e.detail.monday;
             loadSchedule();
@@ -210,7 +210,9 @@ window.addEventListener("DOMContentLoaded", () => {
         });
 
         buildMonth(current);
-        selectWeek(new Date()); // déclenche weekChange → loadSchedule()
+        selectWeek(new Date());   // choisit la semaine courante
+        loadSchedule();           // 🔥 force le chargement du planning au 1er affichage
+
 
         // =========================
         // HOVER : highlight toute la semaine
@@ -362,10 +364,9 @@ window.addEventListener("DOMContentLoaded", () => {
             openEditPopup(cell);
         });
     });
-
-    // ==========================================
-    // PRIVACY MODAL (frontend only pour l'instant)
-    // ==========================================
+    // ==============================
+    // PRIVACY MODAL
+    // ==============================
     const openPrivacyBtn   = document.getElementById("openPrivacy");
     const privacyBackdrop  = document.getElementById("privacyBackdrop");
     const privacyModal     = document.getElementById("privacyModal");
@@ -375,34 +376,111 @@ window.addEventListener("DOMContentLoaded", () => {
     const customBlock      = document.getElementById("privacyCustomBlock");
     const friendListDiv    = document.getElementById("privacyFriendList");
 
-    function updateCustomBlockVisibility() {
+    function mapServerModeToUi(mode) {
+        // mode backend: "friends", "everyone", "none", "custom"
+        if (mode === "none") return "private";
+        if (mode === "custom") return "custom";
+        // "friends" ou "everyone" => on coche "All friends"
+        return "friends";
+    }
+
+    function mapUiModeToServer(uiMode) {
+        // radio values: "friends", "custom", "private"
+        if (uiMode === "private") return "none";
+        if (uiMode === "custom")  return "custom";
+        return "friends";
+    }
+
+    function updateCustomVisibility() {
+        if (!customBlock) return;
         const selected = document.querySelector('input[name="schedulePrivacy"]:checked');
-        if (!selected || !customBlock) return;
+        if (!selected) return;
         customBlock.style.display = (selected.value === "custom") ? "block" : "none";
     }
 
-    function showPrivacyModal() {
+    function buildFriendList(friends, allowedSet, uiMode) {
+        if (!friendListDiv) return;
+        friendListDiv.innerHTML = "";
+
+        if (!friends.length) {
+            const p = document.createElement("p");
+            p.className = "privacy-helper";
+            p.textContent = "You don't have any friends yet.";
+            friendListDiv.appendChild(p);
+            return;
+        }
+
+        friends.forEach(friend => {
+            const label = document.createElement("label");
+            label.className = "privacy-friend-item";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.value = friend.username;
+
+            // cocher ceux autorisés quand on est en mode custom
+            if (uiMode === "custom" && allowedSet.has(friend.username)) {
+                checkbox.checked = true;
+            }
+
+            const avatar = document.createElement("img");
+            avatar.className = "privacy-friend-avatar";
+            avatar.alt = friend.username;
+            if (friend.avatar_url) {
+                avatar.src = friend.avatar_url;
+            } else {
+                // petit fallback neutre
+                avatar.src = "https://via.placeholder.com/40x40?text=?";
+            }
+
+            const span = document.createElement("span");
+            span.textContent = friend.username;
+
+            label.appendChild(checkbox);
+            label.appendChild(avatar);
+            label.appendChild(span);
+
+            friendListDiv.appendChild(label);
+        });
+    }
+
+    async function openPrivacyModal() {
         if (!privacyModal || !privacyBackdrop) return;
 
         privacyBackdrop.hidden = false;
         privacyModal.hidden = false;
 
-        // TODO backend : ici on fera un fetch("/api/schedule/privacy")
-        // Pour l'instant, on met juste des données de test.
-        if (friendListDiv && friendListDiv.childElementCount === 0) {
-            const fakeFriends = ["ibrate1325", "Amstud", "Alice", "Bob"];
-            fakeFriends.forEach(name => {
-                const row = document.createElement("label");
-                row.className = "privacy-friend-item";
-                row.innerHTML = `
-                    <input type="checkbox" value="${name}" checked>
-                    <span>${name}</span>
-                `;
-                friendListDiv.appendChild(row);
-            });
-        }
+        try {
+            // On récupère en parallèle: liste d'amis + réglages actuels
+            const [friendsResp, privacyResp] = await Promise.all([
+                fetch("/api/friends"),
+                fetch("/api/schedule/privacy")
+            ]);
 
-        updateCustomBlockVisibility();
+            const friendsData  = await friendsResp.json();
+            const privacyData  = await privacyResp.json();
+
+            const friends      = friendsData.friends || [];
+            const modeServer   = privacyData.mode || "friends";
+            const allowedList  = privacyData.allowed_friends || [];
+            const allowedSet   = new Set(allowedList);
+            const uiMode       = mapServerModeToUi(modeServer);
+
+            // cocher le bon radio
+            const radio = document.querySelector(
+                `input[name="schedulePrivacy"][value="${uiMode}"]`
+            );
+            if (radio) {
+                radio.checked = true;
+            }
+
+            // construire la liste d'amis
+            buildFriendList(friends, allowedSet, uiMode);
+
+            updateCustomVisibility();
+        } catch (err) {
+            console.error("Error loading privacy settings:", err);
+        }
     }
 
     function hidePrivacyModal() {
@@ -411,31 +489,46 @@ window.addEventListener("DOMContentLoaded", () => {
         privacyModal.hidden = true;
     }
 
-    if (openPrivacyBtn)   openPrivacyBtn.addEventListener("click", showPrivacyModal);
+    if (openPrivacyBtn)   openPrivacyBtn.addEventListener("click", openPrivacyModal);
     if (closePrivacyBtn)  closePrivacyBtn.addEventListener("click", hidePrivacyModal);
     if (cancelPrivacyBtn) cancelPrivacyBtn.addEventListener("click", hidePrivacyModal);
-    if (privacyBackdrop)  privacyBackdrop.addEventListener("click", hidePrivacyModal);
+    if (privacyBackdrop) {
+        privacyBackdrop.addEventListener("click", (e) => {
+            if (e.target === privacyBackdrop) hidePrivacyModal();
+        });
+    }
 
+    // quand on change de mode => on affiche / cache le bloc custom
     document.querySelectorAll('input[name="schedulePrivacy"]').forEach(radio => {
-        radio.addEventListener("change", updateCustomBlockVisibility);
+        radio.addEventListener("change", updateCustomVisibility);
     });
 
     if (savePrivacyBtn) {
-        savePrivacyBtn.addEventListener("click", () => {
+        savePrivacyBtn.addEventListener("click", async () => {
             const selected = document.querySelector('input[name="schedulePrivacy"]:checked');
             if (!selected) return;
 
-            const visibility = selected.value;
-            let allowed = [];
+            const uiMode = selected.value;
+            const mode   = mapUiModeToServer(uiMode);
 
-            if (visibility === "custom" && friendListDiv) {
+            let allowed = [];
+            if (uiMode === "custom" && friendListDiv) {
                 const checks = friendListDiv.querySelectorAll('input[type="checkbox"]:checked');
                 allowed = Array.from(checks).map(c => c.value);
             }
 
-            // Quand on fera le backend :
-            // fetch("/api/schedule/privacy", { method: "POST", ... })
-            console.log("SAVE PRIVACY", { visibility, allowed_friends: allowed });
+            try {
+                await fetch("/api/schedule/privacy", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        mode: mode,
+                        allowed_friends: allowed
+                    })
+                });
+            } catch (err) {
+                console.error("Error saving privacy settings:", err);
+            }
 
             hidePrivacyModal();
         });
