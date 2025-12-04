@@ -362,6 +362,85 @@ window.addEventListener("DOMContentLoaded", () => {
             openEditPopup(cell);
         });
     });
+
+    // ==========================================
+    // PRIVACY MODAL (frontend only pour l'instant)
+    // ==========================================
+    const openPrivacyBtn   = document.getElementById("openPrivacy");
+    const privacyBackdrop  = document.getElementById("privacyBackdrop");
+    const privacyModal     = document.getElementById("privacyModal");
+    const closePrivacyBtn  = document.getElementById("closePrivacy");
+    const cancelPrivacyBtn = document.getElementById("cancelPrivacy");
+    const savePrivacyBtn   = document.getElementById("savePrivacy");
+    const customBlock      = document.getElementById("privacyCustomBlock");
+    const friendListDiv    = document.getElementById("privacyFriendList");
+
+    function updateCustomBlockVisibility() {
+        const selected = document.querySelector('input[name="schedulePrivacy"]:checked');
+        if (!selected || !customBlock) return;
+        customBlock.style.display = (selected.value === "custom") ? "block" : "none";
+    }
+
+    function showPrivacyModal() {
+        if (!privacyModal || !privacyBackdrop) return;
+
+        privacyBackdrop.hidden = false;
+        privacyModal.hidden = false;
+
+        // TODO backend : ici on fera un fetch("/api/schedule/privacy")
+        // Pour l'instant, on met juste des données de test.
+        if (friendListDiv && friendListDiv.childElementCount === 0) {
+            const fakeFriends = ["ibrate1325", "Amstud", "Alice", "Bob"];
+            fakeFriends.forEach(name => {
+                const row = document.createElement("label");
+                row.className = "privacy-friend-item";
+                row.innerHTML = `
+                    <input type="checkbox" value="${name}" checked>
+                    <span>${name}</span>
+                `;
+                friendListDiv.appendChild(row);
+            });
+        }
+
+        updateCustomBlockVisibility();
+    }
+
+    function hidePrivacyModal() {
+        if (!privacyModal || !privacyBackdrop) return;
+        privacyBackdrop.hidden = true;
+        privacyModal.hidden = true;
+    }
+
+    if (openPrivacyBtn)   openPrivacyBtn.addEventListener("click", showPrivacyModal);
+    if (closePrivacyBtn)  closePrivacyBtn.addEventListener("click", hidePrivacyModal);
+    if (cancelPrivacyBtn) cancelPrivacyBtn.addEventListener("click", hidePrivacyModal);
+    if (privacyBackdrop)  privacyBackdrop.addEventListener("click", hidePrivacyModal);
+
+    document.querySelectorAll('input[name="schedulePrivacy"]').forEach(radio => {
+        radio.addEventListener("change", updateCustomBlockVisibility);
+    });
+
+    if (savePrivacyBtn) {
+        savePrivacyBtn.addEventListener("click", () => {
+            const selected = document.querySelector('input[name="schedulePrivacy"]:checked');
+            if (!selected) return;
+
+            const visibility = selected.value;
+            let allowed = [];
+
+            if (visibility === "custom" && friendListDiv) {
+                const checks = friendListDiv.querySelectorAll('input[type="checkbox"]:checked');
+                allowed = Array.from(checks).map(c => c.value);
+            }
+
+            // Quand on fera le backend :
+            // fetch("/api/schedule/privacy", { method: "POST", ... })
+            console.log("SAVE PRIVACY", { visibility, allowed_friends: allowed });
+
+            hidePrivacyModal();
+        });
+    }
+
 });
 
 // ================================

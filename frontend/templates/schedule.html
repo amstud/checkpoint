@@ -100,10 +100,18 @@
     <!-- ========================= MAIN CONTENT ========================= -->
     <main class="content">
 
-        <header>
-            <h1>Schedule</h1>
-            <p>Manage your availability for each day of the week</p>
+        <header class="schedule-header">
+            <div class="schedule-header-text">
+                <h1>Schedule</h1>
+                <p>Manage your availability for each day of the week</p>
+            </div>
+
+            <button class="privacy-button" id="openPrivacy">
+                <i class="fa-solid fa-lock"></i>
+                Privacy
+            </button>
         </header>
+
 
         <div class="calendar-wrapper">
             <div class="calendar-grid">
@@ -241,6 +249,49 @@
         <a class="pp-logout" href="{{ url_for('logout') }}">Log out</a>
     </div>
 
+</div>
+
+<!-- ========================= PRIVACY MODAL ========================= -->
+<div class="privacy-backdrop" id="privacyBackdrop" hidden></div>
+
+<div class="privacy-modal" id="privacyModal" hidden>
+    <div class="privacy-modal-header">
+        <h2>Schedule privacy</h2>
+        <button class="privacy-close" id="closePrivacy" aria-label="Close">✕</button>
+    </div>
+
+    <div class="privacy-modal-body">
+        <div class="privacy-options">
+            <label>
+                <input type="radio" name="schedulePrivacy" value="friends" checked>
+                All Friends
+            </label>
+
+            <label>
+                <input type="radio" name="schedulePrivacy" value="custom">
+                Only selected friends
+            </label>
+
+            <label>
+                <input type="radio" name="schedulePrivacy" value="private">
+                Only me
+            </label>
+        </div>
+
+        <div class="privacy-custom-block" id="privacyCustomBlock">
+            <p class="privacy-helper">
+                Choose which friends can see your schedule:
+            </p>
+            <div class="privacy-friend-list" id="privacyFriendList">
+                <!-- La liste des amis sera injectée en JS -->
+            </div>
+        </div>
+    </div>
+
+    <div class="privacy-modal-footer">
+        <button class="privacy-btn secondary" id="cancelPrivacy">Cancel</button>
+        <button class="privacy-btn primary" id="savePrivacy">Save</button>
+    </div>
 </div>
 
 <script src="{{ url_for('static', filename='script_profile_panel.js') }}" defer></script>
