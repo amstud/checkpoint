@@ -124,6 +124,26 @@
           <input type="file" id="avatar" name="avatar" accept="image/*">
         </div>
 
+        <div style="margin: 20px 0; padding: 15px; background: #2a2a2a; border-radius: 8px;">
+          <h3 style="margin-bottom: 10px;"> Two-Factor Authentication</h3>
+            <p style="color: #aaa; margin-bottom: 15px; font-size: 14px;">
+            When enabled, you'll need to enter a code sent to your email when logging in.
+            </p>
+    
+            <label style="display: flex; align-items: center; cursor: pointer;">
+            <input type="checkbox" 
+               name="mfa_enabled" 
+               style="margin-right: 10px; width: 18px; height: 18px;"
+               {% if user.mfa_enabled %}checked{% endif %}>
+              <span>Enable Email Verification (MFA)</span>
+            </label>
+            {% if user.mfa_enabled %}
+            <p style="color: #4CAF50; margin-top: 10px; font-size: 14px;">
+            ✓ MFA is currently enabled for your account.
+            </p>
+            {% endif %}
+        </div>
+
         <button type="submit" class="btn-save">Save Changes</button>
         <button type="submit" formaction="{{ url_for('delete_account') }}" formmethod="POST" class="btn-delete" onclick="return confirm('Are you sure you want to delete your account? This action cannot be undone.');">
         Delete Account
