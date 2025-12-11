@@ -10,6 +10,8 @@ from authlib.integrations.base_client.errors import MismatchingStateError
 import json
 import secrets
 import datetime
+import random
+import string
 from dotenv import load_dotenv
 import psycopg2
 from werkzeug.utils import secure_filename
@@ -110,8 +112,6 @@ def init_db():
 def add_columns_if_missing():
     """Plus utilisé : la structure est gérée par Supabase."""
     pass
-
-
 
 
 init_db()
@@ -237,6 +237,40 @@ def inject_globals():
     }
 
 
+# --- Fonctions MFA ---
+def generate_mfa_code(length=6):
+    """Génère un code MFA numérique."""
+    return ''.join(random.choices(string.digits, k=length))
+
+def send_mfa_email(email, username, code):
+    """Envoie le code MFA par email."""
+    try:
+        msg = Message(
+            subject="Your Login Verification Code",
+            recipients=[email],
+            sender=app.config["MAIL_DEFAULT_SENDER"]
+        )
+        
+        msg.body = f"""Hello {username},
+
+Your verification code is: {code}
+
+Enter this code to complete your login.
+
+This code will expire in 10 minutes.
+
+If you didn't request this, please ignore this email.
+
+Best regards,
+Your App Team"""
+        
+        mail.send(msg)
+        print(f"✓ MFA code sent to: {email}")
+        return True
+    except Exception as e:
+        print(f"✗ Failed to send MFA email: {e}")
+        return False
+
 # ---------
 # Routes
 # ---------
@@ -322,21 +356,63 @@ mail = Mail(app)
 def login():
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "")
-
+    
     if not username or not password:
         return "Missing credentials", 400
-
+    
     conn = get_conn()
     c = conn.cursor()
-    c.execute("SELECT password FROM users WHERE username = %s", (username,))
+    
+    # Récupérer l'utilisateur avec son email et statut MFA
+    c.execute("""
+        SELECT id, username, email, password, mfa_enabled 
+        FROM users 
+        WHERE username = %s
+    """, (username,))
     row = c.fetchone()
-    conn.close()
-
-    if row and check_password_hash(row[0], password):
+    
+    if not row:
+        conn.close()
+        return "Incorrect username or password", 401
+    
+    user_id, db_username, email, db_password_hash, mfa_enabled = row
+    
+    # Vérifier le mot de passe
+    if not check_password_hash(db_password_hash, password):
+        conn.close()
+        return "Incorrect username or password", 401
+    
+    # Si MFA est DÉSACTIVÉ → connexion directe
+    if not mfa_enabled:
+        conn.close()
         session["username"] = username
         return redirect("/home")
-    return "Incorrect username or password", 401
-
+    
+    # Si MFA est ACTIVÉ → envoyer un code
+    mfa_code = generate_mfa_code()
+    print(f"DEBUG: MFA code for {username}: {mfa_code}")
+    
+    # Hasher et stocker le code
+    code_hash = generate_password_hash(mfa_code)
+    expires_at = datetime.datetime.now(timezone.utc) + datetime.timedelta(minutes=10)
+    
+    c.execute("""
+        INSERT INTO mfa_codes (user_id, code_hash, expires_at)
+        VALUES (%s, %s, %s)
+    """, (user_id, code_hash, expires_at))
+    
+    conn.commit()
+    conn.close()
+    
+    # Envoyer l'email
+    if not send_mfa_email(email, username, mfa_code):
+        return "Failed to send verification email", 500
+    
+    # Stocker en session pour l'étape MFA
+    session["pending_user_id"] = user_id
+    session["pending_username"] = username
+    
+    return redirect("/mfa_verify")
 
 @app.route("/forgot", methods=["GET", "POST"])
 def forgot_password():
@@ -581,6 +657,112 @@ def reset_password():
     flash('Password reset successful! You can now login with your new password.', 'success')
     return redirect('/')  # Redirection vers la page de login
 
+# --- Routes MFA ---
+@app.route("/mfa_verify", methods=["GET", "POST"])
+def mfa_verify():
+    if "pending_user_id" not in session:
+        return redirect("/")
+    
+    if request.method == "GET":
+        return render_template("mfa_verify.html")
+    
+    # POST: Vérifier le code
+    code = request.form.get("code", "").strip()
+    
+    if not code or len(code) != 6 or not code.isdigit():
+        flash("Please enter a valid 6-digit code", "error")
+        return render_template("mfa_verify.html")
+    
+    user_id = session["pending_user_id"]
+    
+    conn = get_conn()
+    c = conn.cursor()
+    
+    # Récupérer le dernier code valide
+    c.execute("""
+        SELECT id, code_hash 
+        FROM mfa_codes 
+        WHERE user_id = %s 
+          AND used = FALSE 
+          AND expires_at > NOW()
+        ORDER BY created_at DESC 
+        LIMIT 1
+    """, (user_id,))
+    
+    row = c.fetchone()
+    
+    if not row:
+        conn.close()
+        flash("Verification code expired or not found", "error")
+        return render_template("mfa_verify.html")
+    
+    mfa_id, code_hash = row
+    
+    # Vérifier le code
+    if not check_password_hash(code_hash, code):
+        conn.close()
+        flash("Invalid verification code", "error")
+        return render_template("mfa_verify.html")
+    
+    # Marquer le code comme utilisé
+    c.execute("UPDATE mfa_codes SET used = TRUE WHERE id = %s", (mfa_id,))
+    conn.commit()
+    conn.close()
+    
+    # Connexion réussie
+    username = session["pending_username"]
+    session.pop("pending_user_id", None)
+    session.pop("pending_username", None)
+    session["username"] = username
+    
+    flash("Login successful!", "success")
+    return redirect("/home")
+
+@app.route("/mfa_resend", methods=["POST"])
+def mfa_resend():
+    """Renvoyer un code MFA."""
+    if "pending_user_id" not in session:
+        return redirect("/")
+    
+    user_id = session["pending_user_id"]
+    username = session["pending_username"]
+    
+    conn = get_conn()
+    c = conn.cursor()
+    
+    # Récupérer l'email
+    c.execute("SELECT email FROM users WHERE id = %s", (user_id,))
+    row = c.fetchone()
+    
+    if not row:
+        conn.close()
+        flash("User not found", "error")
+        return redirect("/mfa_verify")
+    
+    email = row[0]
+    
+    # Générer un nouveau code
+    mfa_code = generate_mfa_code()
+    code_hash = generate_password_hash(mfa_code)
+    expires_at = datetime.datetime.now(timezone.utc) + datetime.timedelta(minutes=10)
+    
+    # Insérer le nouveau code
+    c.execute("""
+        INSERT INTO mfa_codes (user_id, code_hash, expires_at)
+        VALUES (%s, %s, %s)
+    """, (user_id, code_hash, expires_at))
+    
+    conn.commit()
+    conn.close()
+    
+    # Envoyer
+    if send_mfa_email(email, username, mfa_code):
+        flash("New verification code sent!", "success")
+    else:
+        flash("Failed to send new code", "error")
+    
+    return redirect("/mfa_verify")
+
 @app.route("/home")
 def home():
     if "username" not in session:
@@ -636,7 +818,7 @@ def settings():
     conn = get_conn()
     c = conn.cursor()
     c.execute(
-        "SELECT username, email, bio, profile_pic, theme, primary_color, bg_color, ink_color "
+        "SELECT username, email, bio, profile_pic, theme, primary_color, bg_color, ink_color, mfa_enabled "
         "FROM users WHERE username = %s",
         (session["username"],),
     )
@@ -653,9 +835,9 @@ def settings():
         "primary_color": u[5] or "#FFD400",
         "bg_color": u[6] or "#1a1a1a",
         "ink_color": u[7] or "#111111",
+        "mfa_enabled": u[8] or False,  
     }
     return render_template("settings.html", user=user_data)
-
 
 @app.route("/delete_account", methods=["POST"])
 def delete_account():
@@ -783,26 +965,29 @@ def update_profile():
     if "username" not in session:
         return redirect("/")
 
-    # Champs du formulaire "My Account"
+    print(f"=== DEBUG UPDATE_PROFILE ===")
+    print(f"Form data: {dict(request.form)}")
+    print(f"Checkbox mfa_enabled present? {'mfa_enabled' in request.form}")
+    
+    mfa_enabled = "mfa_enabled" in request.form
+    print(f"mfa_enabled value: {mfa_enabled}")
+    
     username = request.form.get("username", "").strip()
     email = request.form.get("email", "").strip()
-    password = request.form.get("password", "")  # peut être vide
+    password = request.form.get("password", "")
     bio = request.form.get("bio", "").strip()
 
-    # Avatar (optionnel)
     avatar_file = request.files.get("avatar")
     profile_pic = None
     if avatar_file and avatar_file.filename:
         profile_pic = base64.b64encode(avatar_file.read()).decode("utf-8")
 
-    # Vérifs de base
     if not username or not email:
         return "Username and email are required", 400
 
     conn = get_conn()
     c = conn.cursor()
 
-    # Vérifier que l'email n'est pas déjà pris par un autre compte
     c.execute(
         "SELECT id FROM users WHERE email = %s AND username != %s",
         (email, session["username"]),
@@ -816,9 +1001,8 @@ def update_profile():
         conn.close()
         return f"Username must not exceed {MAX_USERNAME_LEN} characters.", 400
 
-    # --- Vérification du mot de passe UNIQUEMENT si l'utilisateur veut le changer ---
     hashed_password = None
-    if password:  # => l'utilisateur a saisi quelque chose
+    if password:
         MAX_LEN = 32
         import re
 
@@ -846,7 +1030,6 @@ def update_profile():
 
         hashed_password = generate_password_hash(password)
 
-    # Vérifier que le nouveau username n'est pas déjà pris par quelqu'un d'autre
     c.execute(
         "SELECT id FROM users WHERE username = %s AND username != %s",
         (username, session["username"]),
@@ -855,9 +1038,8 @@ def update_profile():
         conn.close()
         return "Username is already taken", 400
 
-    # Construction dynamique de la requête UPDATE
-    fields = ["username = %s", "email = %s", "bio = %s"]
-    params = [username, email, bio]
+    fields = ["username = %s", "email = %s", "bio = %s", "mfa_enabled = %s"]
+    params = [username, email, bio, mfa_enabled]
 
     if hashed_password is not None:
         fields.append("password = %s")
@@ -869,17 +1051,18 @@ def update_profile():
 
     params.append(session["username"])
     sql = f"UPDATE users SET {', '.join(fields)} WHERE username = %s"
+    
+    print(f"DEBUG: SQL: {sql}")
+    print(f"DEBUG: Params: {params}")
+    
     c.execute(sql, tuple(params))
     conn.commit()
     conn.close()
 
-    # Si le username a changé, mettre à jour la session
     session["username"] = username
     return redirect("/settings")
 
 
-
-# ...
 
 @app.route("/messages/<username>", methods=["GET", "POST"])
 def messages(username):
