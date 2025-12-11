@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 import psycopg2
 from werkzeug.utils import secure_filename
 from uuid import uuid4
-
+from datetime import timezone
 
 # --- Dirs ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # .../backend
@@ -342,101 +342,244 @@ def login():
 def forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip()
-
+        
+        if not email:
+            return render_template("forgot.html", error="Please enter your email address")
+        
         conn = get_conn()
         c = conn.cursor()
-
-        # Check if email exists
-        c.execute("SELECT username FROM users WHERE email = %s", (email,))
+        
+        # Check if email exists in YOUR database
+        c.execute("SELECT username, email FROM users WHERE email = %s", (email,))
         row = c.fetchone()
-
-        if not row:
-            conn.close()
-            return render_template("forgot.html", error="No account found with this email")
-
-        token = secrets.token_hex(32)
-        expires = (datetime.datetime.utcnow() + datetime.timedelta(minutes=15))
-
-        c.execute(
-            "INSERT INTO password_resets (email, token, expires_at) VALUES (%s, %s, %s)",
-            (email, token, expires),
-        )
-        conn.commit()
         conn.close()
+        
+        if row:
+            username, user_email = row
+            
+            # Generate a secure reset token
+            reset_token = secrets.token_urlsafe(32)
+            
+            # Store token in database with expiration
+            conn = get_conn()
+            c = conn.cursor()
+            
+            # Create password_resets table if not exists
+            c.execute("""
+                CREATE TABLE IF NOT EXISTS password_resets (
+                    id SERIAL PRIMARY KEY,
+                    email VARCHAR(255) NOT NULL,
+                    token VARCHAR(255) NOT NULL,
+                    expires_at TIMESTAMP NOT NULL,
+                    used BOOLEAN DEFAULT FALSE,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            
+            # Delete old tokens for this email
+            c.execute("DELETE FROM password_resets WHERE email = %s", (email,))
+            
+            # Insert new token (valid for 1 hour)
+            expires_at = datetime.datetime.now(timezone.utc) + datetime.timedelta(hours=1)
+            c.execute(
+                "INSERT INTO password_resets (email, token, expires_at) VALUES (%s, %s, %s)",
+                (email, reset_token, expires_at)
+            )
+            
+            conn.commit()
+            conn.close()
+            
+            # Create reset link
+            reset_link = f"http://localhost:5000/reset_password?token={reset_token}"
+            
+            try:
+                # Send email using Flask-Mail
+                msg = Message(
+                    subject="Password Reset Request",
+                    recipients=[email],
+                    sender=app.config["MAIL_DEFAULT_SENDER"]
+                )
+                
+                msg.body = f"""Hello {username},
 
-        reset_link = f"http://localhost:5000/reset_password/{token}"
+You requested a password reset for your account.
 
-        # Envoi email réel
-        msg = Message(
-            subject="Réinitialisation de votre mot de passe",
-            recipients=[email],
-            body=f"Bonjour,\n\nPour réinitialiser votre mot de passe, cliquez sur ce lien : {reset_link}\n\nCe lien expire dans 15 minutes.\n\nCordialement,\nL'équipe Checkpoint",
-        )
+Please click the link below to reset your password:
+{reset_link}
 
-        try:
-            mail.send(msg)
-        except Exception as e:
-            print("Erreur envoi email :", e)
+This link will expire in 1 hour.
 
-        # For development (no e-mail server needed)
-        print("=== LIEN DE RÉINITIALISATION ===")
-        print(reset_link)
+If you didn't request this, please ignore this email.
 
-        return render_template(
-            "forgot.html",
-            success="If an account with this email exists, the email was sent.",
-        )
-
+Best regards,
+Your App Team"""
+                
+                mail.send(msg)
+                print(f"✓ Password reset email sent to: {email}")
+                
+                return render_template(
+                    "forgot.html",
+                    success="If an account with this email exists, a password reset link has been sent."
+                )
+                
+            except Exception as e:
+                print(f"✗ Email sending error: {str(e)}")
+                return render_template(
+                    "forgot.html",
+                    error="Failed to send email. Please try again later."
+                )
+        else:
+            # Still show success for security (don't reveal if email exists)
+            return render_template(
+                "forgot.html",
+                success="If an account with this email exists, a password reset link has been sent."
+            )
+    
     return render_template("forgot.html")
 
 
-@app.route("/reset_password/<token>", methods=["GET", "POST"])
-def reset_password(token):
+@app.route("/reset_password", methods=["GET", "POST"])
+def reset_password():
+    token = request.args.get('token')
+    print(f"DEBUG 1: Token from URL: {token}")
+    
+    if not token:
+        print("DEBUG 2: No token in URL")
+        flash('Invalid or expired reset link', 'error')
+        return redirect('/forgot')
+    
     conn = get_conn()
     c = conn.cursor()
-
+    
+    # Check if token exists and is valid
     c.execute(
-        "SELECT email, expires_at FROM password_resets WHERE token = %s",
-        (token,),
+        "SELECT email, expires_at, used FROM password_resets WHERE token = %s",
+        (token,)
     )
     row = c.fetchone()
-
+    
+    print(f"DEBUG 3: Row from database: {row}")
+    
     if not row:
+        print("DEBUG 4: Token not found in database")
+        flash('Invalid or expired reset link', 'error')
         conn.close()
-        return "Lien invalide", 400
-
-    email, expires_at = row
-
-    # expires_at peut être un datetime (Postgres) ou une string (ancien schéma)
-    if isinstance(expires_at, str):
-        exp_dt = datetime.datetime.fromisoformat(expires_at)
+        return redirect('/forgot')
+    
+    email, expires_at, used = row
+    print(f"DEBUG 5: Email={email}, Expires={expires_at}, Used={used}")
+    
+    # Check if token is expired or already used
+    from datetime import timezone
+    now_utc = datetime.datetime.now(timezone.utc)
+    
+    # Ensure expires_at is timezone-aware for comparison
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
     else:
-        exp_dt = expires_at
-
-    if exp_dt < datetime.datetime.utcnow():
+        expires_at = expires_at.astimezone(timezone.utc)
+    
+    print(f"DEBUG 6: Now UTC={now_utc}, Expires UTC={expires_at}")
+    print(f"DEBUG 7: Is expired? {now_utc > expires_at}")
+    print(f"DEBUG 8: Is used? {used}")
+    
+    if used or now_utc > expires_at:
+        print(f"DEBUG 9: Token invalid - used={used}, expired={now_utc > expires_at}")
+        flash('Reset link has expired or already been used', 'error')
         conn.close()
-        return "Lien expiré", 400
-
-    if request.method == "POST":
-        new_pass = request.form.get("password", "")
-        hashed = generate_password_hash(new_pass)
-
-        # Update user password
-        c.execute(
-            "UPDATE users SET password = %s WHERE email = %s",
-            (hashed, email),
-        )
-
-        # Delete the used token
-        c.execute("DELETE FROM password_resets WHERE token = %s", (token,))
-
-        conn.commit()
-        conn.close()
-        return redirect("/")
-
+        return redirect('/forgot')
+    
+    print(f"DEBUG 10: Token is VALID! Proceeding...")
+    
+    # IMPORTANT: Close connection before rendering template
     conn.close()
-    return render_template("reset_password.html", token=token)
-
+    
+    if request.method == 'GET':
+        print(f"DEBUG 11: GET request - rendering reset form")
+        # Store token in session for verification in POST
+        session['reset_token'] = token
+        session['reset_email'] = email
+        return render_template("reset_password.html")
+    
+    # POST request (submitting new password)
+    print(f"DEBUG 12: POST request - processing password change")
+    print(f"DEBUG 12b: All form data received: {dict(request.form)}")
+    
+    password = request.form.get("password", "")
+    confirm_password = request.form.get("confirm_password", "")
+    
+    # Verify session token matches
+    session_token = session.get('reset_token')
+    session_email = session.get('reset_email')
+    
+    print(f"DEBUG 13: Session token={session_token}, Session email={session_email}")
+    print(f"DEBUG 14: Password received: '{password}', Confirm: '{confirm_password}'")
+    print(f"DEBUG 14b: Passwords match? {password == confirm_password}")
+    print(f"DEBUG 14c: Password length: {len(password)}")
+    
+    if not session_token or session_token != token or session_email != email:
+        print(f"DEBUG 14d: Session mismatch!")
+        flash('Reset session expired', 'error')
+        return redirect('/forgot')
+    
+    if password != confirm_password:
+        flash('Passwords do not match', 'error')
+        return render_template("reset_password.html")
+    
+    # Password validation
+    import re
+    if len(password) < 8:
+        flash('Password must be at least 8 characters long', 'error')
+        return render_template("reset_password.html")
+    
+    if not re.search(r"[0-9]", password):
+        flash('Password must contain at least one digit', 'error')
+        return render_template("reset_password.html")
+    
+    if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", password):
+        flash('Password must contain at least one special character', 'error')
+        return render_template("reset_password.html")
+    
+    print(f"DEBUG 15: Password passed all validations")
+    
+    # Re-open connection for update
+    conn = get_conn()
+    c = conn.cursor()
+    
+    print(f"DEBUG 16: Updating password for email: {email}")
+    
+    # Update password in users table
+    hashed_password = generate_password_hash(password)
+    c.execute(
+        "UPDATE users SET password = %s WHERE email = %s RETURNING username",
+        (hashed_password, email)
+    )
+    
+    updated_user = c.fetchone()
+    print(f"DEBUG 17: Password updated for user: {updated_user}")
+    
+    # Mark token as used
+    c.execute(
+        "UPDATE password_resets SET used = TRUE WHERE token = %s RETURNING email",
+        (token,)
+    )
+    
+    marked_token = c.fetchone()
+    print(f"DEBUG 18: Token marked as used for email: {marked_token}")
+    
+    conn.commit()
+    conn.close()
+    
+    print(f"DEBUG 19: Database updates committed successfully")
+    
+    # Clear session
+    session.pop('reset_token', None)
+    session.pop('reset_email', None)
+    
+    print(f"DEBUG 20: Session cleared, redirecting to login page")
+    
+    flash('Password reset successful! You can now login with your new password.', 'success')
+    return redirect('/')  # Redirection vers la page de login
 
 @app.route("/home")
 def home():
