@@ -299,7 +299,6 @@ Your App Team"""
 def index():
     return render_template("authentification.html")
 
-
 @app.route("/register", methods=["POST"])
 def register():
     username = request.form.get("username", "").strip()
@@ -307,50 +306,76 @@ def register():
     password = request.form.get("password", "")
 
     if not username or not email or not password:
-        return "Missing fields", 400
+        return render_template("authentification.html",
+                             register_error="Missing fields",
+                             register_username=username,
+                             register_email=email)
 
     conn = get_conn()
     c = conn.cursor()
     c.execute("SELECT 1 FROM users WHERE username = %s", (username,))
     if c.fetchone():
         conn.close()
-        return "Username is already taken", 400
+        return render_template("authentification.html",
+                             register_error="Username is already taken",
+                             register_username=username,
+                             register_email=email)
 
     c.execute("SELECT 1 FROM users WHERE email = %s", (email,))
     if c.fetchone():
         conn.close()
-        return "Email is already used by another account", 400
+        return render_template("authentification.html",
+                             register_error="Email is already used by another account",
+                             register_username=username,
+                             register_email=email)
 
     MAX_USERNAME_LEN = 20
     if len(username) > MAX_USERNAME_LEN:
         conn.close()
-        return f"Username must not exceed {MAX_USERNAME_LEN} characters.", 400
+        return render_template("authentification.html",
+                             register_error=f"Username must not exceed {MAX_USERNAME_LEN} characters.",
+                             register_username=username,
+                             register_email=email)
 
     MAX_LEN = 20
-
     import re
     pwd = password
 
     if " " in pwd:
         conn.close()
-        return "Password must not contain spaces.", 400
+        return render_template("authentification.html",
+                             register_error="Password must not contain spaces.",
+                             register_username=username,
+                             register_email=email)
 
     if len(pwd) > MAX_LEN:
         conn.close()
-        return f"Password must not exceed {MAX_LEN} characters.", 400
+        return render_template("authentification.html",
+                             register_error=f"Password must not exceed {MAX_LEN} characters.",
+                             register_username=username,
+                             register_email=email)
 
     # Existing rules: minimum length, one special char, one digit
     if len(pwd) < 8:
         conn.close()
-        return "Password must be at least 8 characters long.", 400
+        return render_template("authentification.html",
+                             register_error="Password must be at least 8 characters long.",
+                             register_username=username,
+                             register_email=email)
 
     if not re.search(r"[0-9]", pwd):
         conn.close()
-        return "Password must contain at least one digit.", 400
+        return render_template("authentification.html",
+                             register_error="Password must contain at least one digit.",
+                             register_username=username,
+                             register_email=email)
 
     if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
         conn.close()
-        return "Password must contain at least one special character.", 400
+        return render_template("authentification.html",
+                             register_error="Password must contain at least one special character.",
+                             register_username=username,
+                             register_email=email)
 
     hashed_password = generate_password_hash(password)
     c.execute(
@@ -359,7 +384,11 @@ def register():
     )
     conn.commit()
     conn.close()
-    return redirect("/")
+    
+    # Si l'inscription réussit, on peut rediriger vers la page de connexion
+    # ou afficher un message de succès
+    return render_template("authentification.html",
+                         register_success="Registration successful! You can now login.")
 
 
 # Config SMTP (exemple avec Gmail)
@@ -379,7 +408,9 @@ def login():
     password = request.form.get("password", "")
     
     if not username or not password:
-        return "Missing credentials", 400
+        # Retourner un template avec l'erreur au lieu d'un texte brut
+        return render_template("authentification.html", 
+                             login_error="Missing credentials")
     
     conn = get_conn()
     c = conn.cursor()
@@ -394,14 +425,18 @@ def login():
     
     if not row:
         conn.close()
-        return "Incorrect username or password", 401
+        return render_template("authentification.html",
+                             login_error="Incorrect username or password",
+                             login_username=username)
     
     user_id, db_username, email, db_password_hash, mfa_enabled = row
     
     # Vérifier le mot de passe
     if not check_password_hash(db_password_hash, password):
         conn.close()
-        return "Incorrect username or password", 401
+        return render_template("authentification.html",
+                             login_error="Incorrect username or password",
+                             login_username=username)
     
     # Si MFA est DÉSACTIVÉ → connexion directe
     if not mfa_enabled:
@@ -427,7 +462,9 @@ def login():
     
     # Envoyer l'email
     if not send_mfa_email(email, username, mfa_code):
-        return "Failed to send verification email", 500
+        return render_template("authentification.html",
+                             login_error="Failed to send verification email",
+                             login_username=username)
     
     # Stocker en session pour l'étape MFA
     session["pending_user_id"] = user_id
@@ -1004,7 +1041,8 @@ def update_profile():
         profile_pic = base64.b64encode(avatar_file.read()).decode("utf-8")
 
     if not username or not email:
-        return "Username and email are required", 400
+        flash("Username and email are required", "error")
+        return redirect("/settings")
 
     conn = get_conn()
     c = conn.cursor()
@@ -1015,12 +1053,14 @@ def update_profile():
     )
     if c.fetchone():
         conn.close()
-        return "Email is already used by another account", 400
+        flash("Email is already used by another account", "error")
+        return redirect("/settings")
 
     MAX_USERNAME_LEN = 20
     if len(username) > MAX_USERNAME_LEN:
         conn.close()
-        return f"Username must not exceed {MAX_USERNAME_LEN} characters.", 400
+        flash(f"Username must not exceed {MAX_USERNAME_LEN} characters.", "error")
+        return redirect("/settings")
 
     hashed_password = None
     if password:
@@ -1031,23 +1071,28 @@ def update_profile():
 
         if " " in pwd:
             conn.close()
-            return "Password must not contain spaces.", 400
+            flash("Password must not contain spaces.", "error")
+            return redirect("/settings")
 
         if len(pwd) > MAX_LEN:
             conn.close()
-            return f"Password must not exceed {MAX_LEN} characters.", 400
+            flash(f"Password must not exceed {MAX_LEN} characters.", "error")
+            return redirect("/settings")
 
         if len(pwd) < 8:
             conn.close()
-            return "Password must be at least 8 characters long.", 400
+            flash("Password must be at least 8 characters long.", "error")
+            return redirect("/settings")
 
         if not re.search(r"[0-9]", pwd):
             conn.close()
-            return "Password must contain at least one digit.", 400
+            flash("Password must contain at least one digit.", "error")
+            return redirect("/settings")
 
         if not re.search(r"[!@#$%^&*(),.?\":{}|<>-_]", pwd):
             conn.close()
-            return "Password must contain at least one special character.", 400
+            flash("Password must contain at least one special character.", "error")
+            return redirect("/settings")
 
         hashed_password = generate_password_hash(password)
 
@@ -1057,7 +1102,8 @@ def update_profile():
     )
     if c.fetchone():
         conn.close()
-        return "Username is already taken", 400
+        flash("Username is already taken", "error")
+        return redirect("/settings")
 
     fields = ["username = %s", "email = %s", "bio = %s", "mfa_enabled = %s"]
     params = [username, email, bio, mfa_enabled]
@@ -1081,8 +1127,8 @@ def update_profile():
     conn.close()
 
     session["username"] = username
+    flash("Profile updated successfully!", "success")
     return redirect("/settings")
-
 
 
 @app.route("/messages/<username>", methods=["GET", "POST"])

@@ -106,6 +106,51 @@ form{ width: 100%; }
   border-radius: 8px;
 }
 
+/* ===== Erreurs serveur ===== */
+.server-error {
+  display: block;
+  background-color: rgba(229, 57, 53, 0.1);
+  border: 1px solid #E53935;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  color: #E53935;
+  font-size: 14px;
+  text-align: center;
+  animation: fadeIn 0.3s ease;
+}
+
+.success-message {
+  display: block;
+  background-color: rgba(76, 175, 80, 0.1);
+  border: 1px solid #4CAF50;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  color: #4CAF50;
+  font-size: 14px;
+  text-align: center;
+  animation: fadeIn 0.3s ease;
+}
+
+/* Animation pour l'apparition des messages */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Appliquer le style invalid aux champs quand il y a une erreur serveur */
+.input-box input.server-invalid {
+  border-color: #E53935;
+  box-shadow: 0 0 0 3px rgba(229, 57, 53, 0.18);
+}
+
 /* ===== Links ===== */
 .forgot-link{ margin: -15px 0 15px; }
 .forgot-link a{ font-size: 14.5px; color: #DADADA; }
@@ -241,9 +286,6 @@ form{ width: 100%; }
   background-repeat: no-repeat !important;
   background-size: auto !important;
 }
-
-
-
 
 /* ===== Responsive ===== */
 @media (max-width: 920px){
