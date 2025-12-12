@@ -17,8 +17,17 @@
     <div class="form-box login">
       <form id="loginForm" action="/login" method="POST">
         <h1>Login</h1>
+        
+        <!-- Afficher l'erreur de connexion si elle existe -->
+        {% if login_error %}
+        <div class="error-message server-error" style="text-align: center; margin-bottom: 15px;">
+          {{ login_error }}
+        </div>
+        {% endif %}
+        
         <div class="input-box">
-          <input type="text" name="username" placeholder="Username" required>
+          <input type="text" name="username" placeholder="Username" required 
+                 value="{{ login_username or '' }}">
           <i class="fa-solid fa-user"></i>
         </div>
         <div class="input-box">
@@ -44,18 +53,35 @@
     <div class="form-box register">
       <form id="registerForm" action="/register" method="POST">
         <h1>Register</h1>
+        
+        <!-- Afficher l'erreur d'inscription si elle existe -->
+        {% if register_error %}
+        <div class="error-message server-error" style="text-align: center; margin-bottom: 15px;">
+          {{ register_error }}
+        </div>
+        {% endif %}
+        
+        <!-- Afficher le message de succès si l'inscription a réussi -->
+        {% if register_success %}
+        <div class="success-message" style="text-align: center; margin-bottom: 15px; color: #4CAF50;">
+          {{ register_success }}
+        </div>
+        {% endif %}
+        
         <div class="input-box">
-          <input id="registerUsername" name="username" type="text" placeholder="Username" required minlength="4" />
+          <input id="registerUsername" name="username" type="text" placeholder="Username" required minlength="4" 
+                 value="{{ register_username or '' }}">
           <i class="fa-solid fa-user"></i>
           <span class="error-message" id="usernameError" aria-live="polite"></span>
         </div>
         <div class="input-box">
-          <input id="registerEmail" name="email" type="email" placeholder="Email" required />
+          <input id="registerEmail" name="email" type="email" placeholder="Email" required
+                 value="{{ register_email or '' }}">
           <i class="fa-solid fa-envelope"></i>
           <span class="error-message" id="emailError" aria-live="polite"></span>
         </div>
         <div class="input-box">
-          <input id="registerPassword" name="password" type="password" placeholder="Password" required />
+          <input id="registerPassword" name="password" type="password" placeholder="Password" required>
           <i class="fa-solid fa-lock"></i>
           <span class="error-message" id="passwordError" aria-live="polite"></span>
         </div>

@@ -9,6 +9,49 @@ if (loginBtn) {
   loginBtn.addEventListener('click', () => container?.classList.remove('active'));
 }
 
+// Gestion des erreurs serveur
+document.addEventListener('DOMContentLoaded', function() {
+  // Si on a une erreur de connexion, on montre le formulaire de login
+  const loginError = document.querySelector('.server-error')?.textContent;
+  if (loginError) {
+    container?.classList.remove('active');
+    // Mettre le focus sur le champ username
+    const usernameInput = document.querySelector('input[name="username"]');
+    if (usernameInput) {
+      usernameInput.focus();
+      usernameInput.classList.add('server-invalid');
+    }
+  }
+  
+  // Si on a une erreur d'inscription, on montre le formulaire d'inscription
+  const registerError = document.querySelector('.server-error')?.textContent;
+  const registerSuccess = document.querySelector('.success-message')?.textContent;
+  
+  if ((registerError && !registerError.includes('login')) || registerSuccess) {
+    container?.classList.add('active');
+    // Mettre le focus sur le premier champ avec erreur
+    const usernameInput = document.getElementById('registerUsername');
+    const emailInput = document.getElementById('registerEmail');
+    const passwordInput = document.getElementById('registerPassword');
+    
+    // Marquer les champs invalides si erreur
+    if (registerError && !registerSuccess) {
+      if (usernameInput) usernameInput.classList.add('server-invalid');
+      if (emailInput) emailInput.classList.add('server-invalid');
+      if (passwordInput) passwordInput.classList.add('server-invalid');
+    }
+    
+    // Retirer la classe invalid quand l'utilisateur commence à taper
+    [usernameInput, emailInput, passwordInput].forEach(input => {
+      if (input) {
+        input.addEventListener('input', function() {
+          this.classList.remove('server-invalid');
+        });
+      }
+    });
+  }
+});
+
 /* ---------- Validation du formulaire d'inscription ---------- */
 const registerForm = document.getElementById('registerForm');
 const usernameInput = document.getElementById('registerUsername');
@@ -26,7 +69,7 @@ function validateUsername() {
   if (!usernameInput) return true;
   const v = usernameInput.value.trim();
   if (v.length < 4) {
-    if (usernameError) usernameError.textContent = 'L’identifiant doit contenir au moins 4 caractères.';
+    if (usernameError) usernameError.textContent = 'L\'identifiant doit contenir au moins 4 caractères.';
     usernameInput.classList.add('invalid');
     return false;
   }
