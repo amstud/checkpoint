@@ -777,11 +777,30 @@
     z-index: 30;
 }
 
+/* ===== Variante claire pour le thème "light" ===== */
+[data-theme="light"] .friend-menu-dropdown {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 4px 0;
+    min-width: 180px;
+    border: 1px solid rgba(15,23,42,0.12);    /* léger gris */
+    box-shadow: 0 10px 25px rgba(15,23,42,0.18);
+}
+
+/* Texte + hover adaptés en mode clair */
+[data-theme="light"] .friend-menu-item {
+    color: #111827; /* presque noir */
+}
+
+[data-theme="light"] .friend-menu-item:hover {
+    background: rgba(15,23,42,0.04); /* petit gris très léger */
+}
+
+
 .friend-menu-dropdown.hidden {
     display: none;
 }
 
-/* Au cas où tu n’as pas déjà une classe .hidden globale */
 .hidden {
     display: none !important;
 }
