@@ -22,32 +22,41 @@
         <img src="{{ url_for('static', filename='logo/logo_2bg.png') }}" alt="Checkpoint Logo">
       </div>
 
-      <nav class="menu">
-        <ul>
-          <li class="active">
-            <a href="{{ url_for('home') }}"><i class="fa-solid fa-house"></i><span>Home</span></a>
-          </li>
-          <li>
-            <a href="#"><i class="fa-solid fa-compass"></i><span>Navigate</span></a>
-          </li>
-          <li>
-            <a class="nav-item" href="{{ url_for('schedule') }}">
-              <i class="fa-solid fa-calendar-days"></i>
-              <span>Schedule</span>
-            </a>
-          </li>
-          <li>
-            <a class="nav-item" href="{{ url_for('friends') }}">
-              <i class="fa-solid fa-message"></i><span>Messages</span>
-            </a>
-          </li>
-          <li>
-            <a href="#"><i class="fa-solid fa-football"></i><span>Activities</span></a>
-          </li>
-        </ul>
-      </nav>
+        <nav class="menu">
+            <ul>
+                <li class="active">
+                    <a href="{{ url_for('home') }}"><i class="fa-solid fa-house"></i><span>Home</span></a>
+                </li>
+                <li>
+                    <a href="#"><i class="fa-solid fa-compass"></i><span>Navigate</span></a>
+                </li>
+                <li>
+                    <a class="nav-item" href="{{ url_for('schedule') }}">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>Schedule</span>
+                    </a>
+                </li>
 
-      <!-- ========================================= -->
+                <!-- ====== ICI : Messages avec bulle ====== -->
+                <li class="menu-item-messages">
+                    <a class="nav-item" href="{{ url_for('friends') }}">
+                        <i class="fa-solid fa-message"></i>
+                        <span>Messages</span>
+                        {% if unread_messages_count and unread_messages_count > 0 %}
+                        <span class="badge-unread">{{ unread_messages_count }}</span>
+                        {% endif %}
+                    </a>
+                </li>
+                <!-- ======================================= -->
+
+                <li>
+                    <a href="#"><i class="fa-solid fa-football"></i><span>Activities</span></a>
+                </li>
+            </ul>
+        </nav>
+
+
+        <!-- ========================================= -->
       <!--      MINI PROFILE BUTTON (CORRECTED)      -->
       <!-- ========================================= -->
       <button class="me-button status-{{ _status }}" id="openProfile" type="button"

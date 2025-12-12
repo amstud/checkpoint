@@ -185,6 +185,23 @@ def load_user():
         }
 
 
+def get_unread_messages_count(username: str) -> int:
+    """Retourne le nombre total de messages non lus pour un user."""
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute(
+        """
+        SELECT COUNT(*)
+        FROM messages
+        WHERE to_user = %s
+          AND is_read = FALSE
+        """,
+        (username,),
+    )
+    row = c.fetchone()
+    conn.close()
+    return row[0] if row else 0
+
 @app.context_processor
 def inject_globals():
     user = getattr(g, "user", None)
@@ -215,7 +232,6 @@ def inject_globals():
     else:
         status_label = status.capitalize()
 
-    # avatar_url : URL http(s) ou data URL base64
     avatar_url = None
     if user:
         pic = user.get("profile_pic")
@@ -223,8 +239,12 @@ def inject_globals():
             if pic.startswith("data:"):
                 avatar_url = pic
             else:
-                # base64 brute (upload ou OAuth converti)
                 avatar_url = f"data:image/png;base64,{pic}"
+
+    # ➜ NEW : nombre de messages non lus
+    unread_messages_count = 0
+    if user:
+        unread_messages_count = get_unread_messages_count(user["username"])
 
     return {
         "user": user,
@@ -234,6 +254,7 @@ def inject_globals():
         "_dot": dot_class,
         "_status_label": status_label,
         "avatar_url": avatar_url,
+        "unread_messages_count": unread_messages_count,
     }
 
 
@@ -1175,6 +1196,20 @@ def messages(username):
         (current, username, username, current),
     )
     rows = c.fetchall()
+
+    # Marquer comme lus tous les messages que L'AUTRE t'a envoyés
+    c.execute(
+        """
+        UPDATE messages
+        SET is_read = TRUE
+        WHERE to_user = %s
+          AND from_user = %s
+          AND is_read = FALSE
+        """,
+        (current, username),
+    )
+
+    conn.commit()
     conn.close()
 
     messages_list = []

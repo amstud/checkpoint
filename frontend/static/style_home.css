@@ -293,6 +293,36 @@ header p{
   opacity: 1;
 }
 
+
+/* Le lien "Messages" sert de référence pour la bulle */
+.menu ul li.menu-item-messages > a.nav-item {
+  position: relative;
+}
+
+.badge-unread {
+   position: absolute;
+   right: 20px;              /* un poil plus à droite */
+   top: 50%;
+   transform: translateY(-50%);
+
+   min-width: 16px;
+   height: 16px;
+   padding: 0 5px;
+
+   border-radius: 999px;
+   background: #ef4444;
+   color: #f9fafb;
+   font-size: 10px;          /* un chouïa plus petit */
+   font-weight: 700;
+   line-height: 1;
+
+   display: flex;
+   align-items: center;
+   justify-content: center;
+
+   box-shadow: 0 0 0 2px #111827;
+ }
+
 /* Animation apparition */
 @keyframes homeLogoFadeIn {
   from { opacity: 0; transform: translateY(-8px); }

@@ -40,11 +40,17 @@
                         <span>Schedule</span>
                     </a>
                 </li>
-                <li class="active">
+                <!-- ====== ICI : Messages avec bulle ====== -->
+                <li class="menu-item-messages">
                     <a class="nav-item" href="{{ url_for('friends') }}">
-                        <i class="fa-solid fa-message"></i><span>Messages</span>
+                        <i class="fa-solid fa-message"></i>
+                        <span>Messages</span>
+                        {% if unread_messages_count and unread_messages_count > 0 %}
+                        <span class="badge-unread">{{ unread_messages_count }}</span>
+                        {% endif %}
                     </a>
                 </li>
+                <!-- ======================================= -->
                 <li>
                     <a href="#"><i class="fa-solid fa-football"></i><span>Activities</span></a>
                 </li>
